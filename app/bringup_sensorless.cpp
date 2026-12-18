@@ -54,7 +54,14 @@ constexpr float kIdFadeS = 0.5f;         // Id -> 0 after the hand-over
 constexpr float kSpeedFromRpm = 600.0f;
 constexpr float kSpeedToRpm = 1200.0f;
 constexpr float kSpeedRampS = 2.0f;      // starts after the Id fade
-constexpr mc::PiGains kSpeedGains{1.0e-3f, 1.0e-2f};  // A per erad/s
+// Speed step for identification: kStepRpm added kStepAfterS after the ramp.
+constexpr float kStepAfterS = 1.0f;
+constexpr float kStepRpm = 300.0f;
+constexpr int kCaptureDecimation = 16;   // 1 kHz
+constexpr int kCaptureSamples = 400;
+// Electrical acceleration per q-axis amp [erad/s^2 per A].
+constexpr float kSpeedPlantGain = kPolePairs * motor::kTorquePerAmp / motor::kInertia;
+constexpr mc::PiGains kSpeedGains = mc::speed_loop_gains(kSpeedPlantGain, mc::kTwoPi * 10.0f);
 constexpr float kIqMax = 2.0f;
 constexpr float kMinClosedRpm = 300.0f;  // below: estimate unreliable -> fault
 constexpr float kMaxRpm = 2000.0f;
@@ -114,13 +121,20 @@ float g_cos = 1.0f;
 
 struct Window {
     float id, iq, vd, vq;  // sums
-    float w_est, dtheta, emf;  // sums
+    float w_ref, w_est, dtheta, emf;  // sums
     float peak;
     std::uint32_t count;
 };
 Window g_window{};
 
 std::uint32_t g_ticks = 0;  // PWM periods since start
+
+struct CaptureSample {
+    float w_est, iq;
+};
+std::array<CaptureSample, kCaptureSamples> g_capture{};
+volatile int g_capture_len = 0;
+int g_capture_div = 0;
 
 float g_fault_value = 0.0f;
 const char* volatile g_fault_reason = "";
@@ -206,9 +220,18 @@ void on_sample(const board::current_sense::PhaseRaw& raw) {
         const float tc = t - g_closed_since;
         const float id_ref = g_id_handover * mc::clamp(1.0f - tc / kIdFadeS, 0.0f, 1.0f);
         const float ramp = mc::clamp((tc - kIdFadeS) / kSpeedRampS, 0.0f, 1.0f);
-        const float rpm_ref = kSpeedFromRpm + (kSpeedToRpm - kSpeedFromRpm) * ramp;
+        const bool stepped = tc >= kIdFadeS + kSpeedRampS + kStepAfterS;
+        const float rpm_ref = kSpeedFromRpm + (kSpeedToRpm - kSpeedFromRpm) * ramp + (stepped ? kStepRpm : 0.0f);
         g_speed_ref = mc::rpm_to_erad_s(rpm_ref, kPolePairs);
         const float iq_ref = g_speed_pi.update(g_speed_ref - w_est, kDt);
+
+        // Capture from 10 ms before the step.
+        if (tc >= kIdFadeS + kSpeedRampS + kStepAfterS - 0.01f && g_capture_len < kCaptureSamples &&
+            ++g_capture_div >= kCaptureDecimation) {
+            g_capture_div = 0;
+            g_capture[g_capture_len] = {w_est, idq.q};
+            g_capture_len = g_capture_len + 1;
+        }
         vdq = g_current.update({id_ref, iq_ref}, idq, kDt);
         angle = g_pll.angle();
 
@@ -228,6 +251,7 @@ void on_sample(const board::current_sense::PhaseRaw& raw) {
     g_window.vd += vdq.d;
     g_window.vq += vdq.q;
     const mc::AlphaBeta e = g_observer.emf();
+    g_window.w_ref += g_mode == Mode::Sensorless ? g_speed_ref : g_drive.speed_erad_s();
     g_window.w_est += g_pll.speed();
     g_window.dtheta += dtheta;
     g_window.emf += std::sqrt(e.alpha * e.alpha + e.beta * e.beta);
@@ -270,10 +294,9 @@ void report(float temp) {
     char buf[200];
     mc::TextBuffer t{buf, sizeof buf};
     t.str(state_name());
-    const float w_ref = g_mode == Mode::Sensorless ? g_speed_ref : g_drive.speed_erad_s();
-    t.str(" ref=").fixed(mc::erad_s_to_rpm(w_ref, kPolePairs), 0);
     if (w.count > 0) {
         const float n = static_cast<float>(w.count);
+        t.str(" ref=").fixed(mc::erad_s_to_rpm(w.w_ref / n, kPolePairs), 0);
         t.str(" Id=").fixed(w.id / n, 3).str(" Iq=").fixed(w.iq / n, 3);
         t.str(" Vd=").fixed(w.vd / n, 2).str(" Vq=").fixed(w.vq / n, 2);
         t.str(" est_rpm=").fixed(mc::erad_s_to_rpm(w.w_est / n, kPolePairs), 0);
@@ -296,6 +319,8 @@ void start() {
     g_mode = Mode::InjectedAngle;
     g_lock_ticks = 0;
     g_ticks = 0;
+    g_capture_len = 0;
+    g_capture_div = 0;
     board::pwm::set_duty_ticks(board::kPwmArr / 2, board::kPwmArr / 2, board::kPwmArr / 2);
     g_state = State::Running;
     board::pwm::enable_outputs();
@@ -349,6 +374,7 @@ int main() {
     std::uint32_t last_poll = last_report;
     int pressed_polls = 0;
     bool reported_fault = false;
+    bool capture_printed = false;
 
     for (;;) {
         const std::uint32_t now = board::millis();
@@ -362,10 +388,25 @@ int main() {
             const bool pressed = !board::gpio::read(GPIOC, 10);
             if (pressed) {
                 if (pressed_polls < kButtonDebouncePolls && ++pressed_polls == kButtonDebouncePolls) {
+                    if (g_state == State::Off) capture_printed = false;
                     handle_button_press();
                 }
             } else {
                 pressed_polls = 0;
+            }
+        }
+
+        if (!capture_printed && g_capture_len >= kCaptureSamples) {
+            capture_printed = true;
+            char buf[64];
+            mc::TextBuffer t{buf, sizeof buf};
+            t.str("SSTEP n t_ms rpm iq  (ref +").fixed(kStepRpm, 0).str(" rpm at t=10 ms)");
+            print_line(t);
+            for (int n = 0; n < kCaptureSamples; ++n) {
+                t.str("SSTEP ").integer(n).str(" ").integer(n);
+                t.str(" ").fixed(mc::erad_s_to_rpm(g_capture[n].w_est, kPolePairs), 1);
+                t.str(" ").fixed(g_capture[n].iq, 3);
+                print_line(t);
             }
         }
 

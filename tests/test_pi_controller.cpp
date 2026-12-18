@@ -39,3 +39,25 @@ TEST_CASE(current_loop_gains_cancel_rl_pole) {
     CHECK_NEAR(g.ki, 1256.6, 0.5);
     CHECK_NEAR(g.ki / g.kp, 0.4 / 148e-6, 1.0);  // PI zero = R / L
 }
+
+TEST_CASE(speed_loop_gains_settle_integrator_plant) {
+    constexpr float b = 28800.0f;  // erad/s^2 per A
+    constexpr float wc = 2.0f * mc::kPi * 10.0f;
+    constexpr float dt = 1.0f / 16000.0f;
+    const mc::PiGains g = mc::speed_loop_gains(b, wc);
+    CHECK_NEAR(g.kp, wc / b, 1e-9);
+    CHECK_NEAR(g.ki, g.kp * wc / 4.0, 1e-6);
+
+    mc::PiController pi{g, -2.0f, 2.0f};
+    constexpr float friction_amps = 0.1f;
+    float w = 0.0f;
+    float w_max = 0.0f;
+    const float ref = 200.0f;
+    for (int k = 0; k < 8000; ++k) {  // 0.5 s
+        const float iq = pi.update(ref - w, dt);
+        w += b * (iq - friction_amps) * dt;
+        if (w > w_max) w_max = w;
+    }
+    CHECK_NEAR(w, ref, 1.0);
+    CHECK(w_max < 1.35f * ref);
+}

@@ -47,4 +47,10 @@ constexpr PiGains current_loop_gains(float r_ohm, float l_henry, float bandwidth
     return {l_henry * bandwidth_rad_s, r_ohm * bandwidth_rad_s};
 }
 
+// Speed-loop gains for the plant dw/dt = b * Iq: crossover at wc, PI zero at wc / 4.
+constexpr PiGains speed_loop_gains(float b, float wc_rad_s) {
+    const float kp = wc_rad_s / b;
+    return {kp, kp * wc_rad_s * 0.25f};
+}
+
 }  // namespace mc

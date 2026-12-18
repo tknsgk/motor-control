@@ -11,4 +11,9 @@ inline constexpr float kLphase = 148e-6f;  // henry, catalog 296 uH taken as lin
 // Flux linkage [V s/rad] from Kv = 400 rpm/V (line-to-line peak).
 inline constexpr float kLambda = 60.0f / (mc::kTwoPi * 400.0f * mc::kSqrt3 * kPolePairs);
 
+// Torque per q-axis amp [N m/A].
+inline constexpr float kTorquePerAmp = 1.5f * kPolePairs * kLambda;
+// Rotor inertia [kg m^2], identified from a speed step response.
+inline constexpr float kInertia = 5.1e-6f;
+
 }  // namespace motor
