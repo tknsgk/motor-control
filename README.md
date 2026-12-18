@@ -194,7 +194,8 @@ RUN   rpm=600 Id=2.000 Iq=0.000 Vd=0.82 Vq=1.01 Ipk=2.09 Vbus=15.11 T=34.3
 No overshoot; ~90 % in 1 ms. Supply draw at 600 rpm: 0.183 A at 2 A,
 0.075 A at 1 A, 0.21 A for the V/f drive. The rotor still oscillates
 briefly at the start of the ramp (cogging against the current "spring",
-no damping); 2 A reduces it slightly compared to 1 A.
+no damping); 2 A reduces it slightly compared to 1 A. The MCSDK
+baseline (2 A, 0 -> 300 rpm in 1 s) shows the same oscillation.
 
 ## About MCSDK
 
