@@ -1,0 +1,18 @@
+# Host unit tests for core/ and comm/ (built with the native compiler).
+
+add_executable(unit_tests
+    main.cpp
+    test_analog.cpp
+    test_offset_calibrator.cpp
+    test_text_format.cpp)
+target_include_directories(unit_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/core
+    ${CMAKE_SOURCE_DIR}/comm)
+if(MSVC)
+    target_compile_options(unit_tests PRIVATE /W4)
+else()
+    target_compile_options(unit_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+add_test(NAME unit_tests COMMAND unit_tests)

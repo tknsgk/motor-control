@@ -1,3 +1,3 @@
-﻿# foc
+# control/foc
 
-FOC：電流ループ（Id/Iq の PI）、逆 Park 変換、SVPWM。
+Field-oriented control: Id/Iq current PI loops, inverse Park transform, space-vector PWM. (Stage 3, not started.)

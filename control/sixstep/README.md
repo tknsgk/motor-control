@@ -1,3 +1,3 @@
-﻿# sixstep
+# control/sixstep
 
-6 ステップ駆動（予定）。
+Six-step (trapezoidal) commutation. Planned.

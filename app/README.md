@@ -1,3 +1,7 @@
-﻿# app
+# app
 
-状態遷移（停止→起動→運転→故障）、起動シーケンス、保護（過電流、過電圧、低電圧、温度）。
+Applications and the control state machine (stop / start / run / fault), start-up sequence and protections.
+
+| File | Purpose |
+|---|---|
+| `bringup_current_sense.cpp` | Stage 1: PWM + phase-current sensing bring-up |

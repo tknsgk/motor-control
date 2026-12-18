@@ -1,44 +1,159 @@
 # motor-control
 
-ブラシレスモーター（PMSM/BLDC）制御を自分で実装しながら学ぶためのリポジトリ。
+Learning project: writing my own brushless motor (PMSM/BLDC) control firmware
+in C++, step by step, on real hardware.
 
-ST の Motor Control SDK（MCSDK 6.4.2）で動いた構成を基準にする。
-その動きを読み解き、自分の設計で書き直していく。
+The starting point is a known-good configuration generated with ST's Motor
+Control SDK (MCSDK 6.4.2). Each part is studied and re-implemented with its
+own design, then compared against that baseline on the bench.
 
-## 機材
+## Hardware
 
-| 項目 | 内容 |
+| Item | Details |
 |---|---|
-| 基板 | B-G431B-ESC1（STM32G431CB、ST-LINK/V2-1 内蔵） |
-| モーター | SunnySky（7 極対、Rs 0.6 Ω、Ls 0.3 mH） |
-| 電源 | 8〜18 V（公称 15 V） |
+| Board | ST B-G431B-ESC1 (STM32G431CB, Cortex-M4F 170 MHz, on-board ST-LINK/V2-1) |
+| Motor | SunnySky outrunner, 7 pole pairs, Rs 0.6 Ω, Ls 0.3 mH |
+| Supply | 8–18 V DC (15 V nominal) |
 
-## 構成
+## Repository layout
 
-| フォルダ | 内容 |
+| Path | Contents |
 |---|---|
-| `core/` | 汎用の部品（PI、座標変換、ランプ、フィルタ） |
-| `control/foc/` | FOC（電流ループ、SVPWM） |
-| `control/sixstep/` | 6 ステップ駆動（予定） |
-| `estimation/` | 位置・速度推定（オブザーバ＋PLL、将来はホールセンサやエンコーダ） |
-| `app/` | 状態遷移、起動シーケンス、保護 |
-| `comm/` | PC との通信（予定） |
-| `boards/b-g431b-esc1/` | 基板依存部（ピン、ADC、タイマ） |
-| `motors/` | モーター定数とゲイン |
-| `reference/mcsdk-baseline/` | MCSDK で生成して動作を確認した基準ファームと書き込みツール |
+| `core/` | Hardware-independent blocks (scaling, calibration, later PI, transforms) |
+| `control/foc/` | Field-oriented control (current loops, SVPWM) |
+| `control/sixstep/` | Six-step drive (planned) |
+| `estimation/` | Position / speed estimation (observer + PLL) |
+| `app/` | Applications, state machine, protections |
+| `comm/` | PC communication, log formatting |
+| `boards/b-g431b-esc1/` | Board support: startup, clocks, PWM, ADC/OPAMP, UART |
+| `motors/` | Motor constants and gains |
+| `reference/mcsdk-baseline/` | MCSDK-generated reference firmware (binary only) |
+| `third_party/cmsis/` | Arm CMSIS-Core and ST device headers (Apache-2.0) |
+| `tests/` | Host unit tests |
+| `tools/` | Build, flash, monitor and test scripts (Windows `.ps1`, Linux `.sh`) |
 
-## 進め方
+## Roadmap
 
-1. 電流検出と PWM 出力
-2. オープンループ回転
-3. 電流 PI 制御（FOC）
-4. オブザーバ＋PLL によるセンサレス制御
-5. 速度ループ、状態遷移、保護
+1. **PWM + current sensing** — sensing verified with the power stage off; power-stage-on test pending (`app/bringup_current_sense.cpp`)
+2. Open-loop rotation
+3. Current PI control (FOC)
+4. Sensorless: back-EMF observer + PLL
+5. Speed loop, state machine, protections
 
-各段階は、実機で `reference/mcsdk-baseline` と動作を比べて確認する。
+## Getting started
 
-## MCSDK について
+### Tools
 
-MCSDK のソースは STMicroelectronics の著作物（SLA0044 ライセンス）なので、このリポジトリには入れない。
-自作コードで参考にした箇所には「参考：MCSDK の ◯◯」と書く。
-`reference/mcsdk-baseline` には、MCSDK でビルドしたバイナリだけを置く。
+| | Windows | Linux (Debian/Ubuntu) |
+|---|---|---|
+| ARM compiler | [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) (`arm-none-eabi`), or the copy inside STM32CubeIDE | `sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi` |
+| CMake + Ninja | `winget install Kitware.CMake Ninja-build.Ninja` | `sudo apt install cmake ninja-build` |
+| Flashing | built-in drag & drop, or [xPack OpenOCD](https://xpack-dev-tools.github.io/openocd-xpack/) | `sudo apt install openocd` |
+| Host compiler (tests) | MSYS2 UCRT64 g++ (`pacman -S mingw-w64-ucrt-x86_64-gcc`) | `sudo apt install g++` |
+
+The Windows scripts fall back to the cmake, ninja, compiler and OpenOCD bundled
+with STM32CubeIDE (`C:\ST\STM32CubeIDE_*`) when they are not on `PATH`.
+
+On Linux, add yourself to the `dialout` group for the serial port, and install
+the ST-LINK udev rules (the `openocd` package ships them) to use OpenOCD
+without root.
+
+### Build
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -File tools\build.ps1          # -> build\release\*.elf/.bin/.hex
+```
+
+```bash
+# Linux
+tools/build.sh                                                      # -> build/release/*.elf/.bin/.hex
+```
+
+Manual equivalent:
+`cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake && cmake --build build/release`
+
+### Flash
+
+Connect the board by USB. It appears as a USB drive named `DIS_G431CB` and a
+virtual COM port.
+
+```powershell
+# Windows: OpenOCD, program + verify + reset (default image: stage 1 bring-up)
+powershell -ExecutionPolicy Bypass -File tools\flash.ps1
+# Windows: drag & drop instead
+powershell -ExecutionPolicy Bypass -File tools\flash.ps1 -Image build\release\bringup_current_sense.bin
+```
+
+```bash
+# Linux
+tools/flash.sh
+# or drag & drop
+cp build/release/bringup_current_sense.bin /media/$USER/DIS_G431CB/
+```
+
+To go back to the known-good MCSDK firmware, see
+[reference/mcsdk-baseline](reference/mcsdk-baseline/README.md).
+
+### Watch the output
+
+UART at 115200 8N1 on the ST-LINK virtual COM port.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\monitor.ps1        # Windows (auto-detects the COM port)
+```
+
+```bash
+tools/monitor.sh /dev/ttyACM0                                      # Linux
+```
+
+Any terminal works too (PuTTY, Tera Term, `screen /dev/ttyACM0 115200`, `picocom -b 115200 /dev/ttyACM0`).
+
+### Unit tests
+
+The hardware-independent code (`core/`, `comm/`) is tested on the PC.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\test.ps1            # Windows
+```
+
+```bash
+tools/test.sh                                                       # Linux
+```
+
+Status: the firmware build, flashing and tests are verified on Windows 11.
+The Linux scripts are written for the standard Debian/Ubuntu packages but
+have not been run yet.
+
+## Stage 1: PWM + current sensing
+
+`app/bringup_current_sense.cpp`:
+
+1. Starts the 16 kHz center-aligned PWM with the power stage **off**; the timer
+   still triggers the ADC every period.
+2. Calibrates the zero-current offsets of the three phase channels.
+3. Prints phase currents, their sum, peak, bus voltage and temperature every 200 ms.
+4. The user button toggles the power stage at a fixed 50 % duty on all phases
+   (zero voltage across the motor: no rotation, near-zero current).
+5. Software over-current trip at 8 A, latched until the next button press.
+
+Example output:
+
+```
+motor-control stage 1: PWM + current sense
+offsets U=2543 V=2521 W=2539 counts (2.049 V)
+A/count=0.02938  press the button to toggle the power stage
+OFF Iu=-0.014 Iv=0.002 Iw=0.015 sum=0.002 peak=0.118 Vbus=15.14 T=30.4
+```
+
+## About MCSDK
+
+The MCSDK sources are © STMicroelectronics (license SLA0044) and are not
+included. The code here is written from scratch; where a part was studied
+from MCSDK, the source file says so ("Reference: MCSDK ...").
+`reference/mcsdk-baseline` holds only the MCSDK-built binary.
+
+## License
+
+Own code: not decided yet. `third_party/cmsis`: Apache-2.0 (see the license
+files in that folder).

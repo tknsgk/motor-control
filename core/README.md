@@ -1,3 +1,4 @@
-﻿# core
+# core
 
-汎用の部品（PI 制御、Clarke/Park 変換、ランプ、フィルタ）を置く。基板やモーターに依存しないこと。
+Hardware-independent building blocks: ADC scaling, offset calibration, and later PI controllers, Clarke/Park transforms, ramps and filters.
+Nothing here may include board headers; everything is unit-tested on the PC (`tests/`).
