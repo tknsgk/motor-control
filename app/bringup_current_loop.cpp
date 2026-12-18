@@ -31,6 +31,11 @@ constexpr float kBandwidthRadS = mc::kTwoPi * 500.0f;
 constexpr mc::PiGains kCurrentGains = mc::current_loop_gains(kRphase, kLphase, kBandwidthRadS);
 constexpr float kVmax = 4.0f;        // limit on |Vdq|, below Vbus / sqrt(3)
 constexpr float kIfAmps = 1.0f;      // current vector magnitude while dragging
+// Alignment: Id ramps 0 -> kStepFromAmps, then steps to kIfAmps with the rotor
+// already on the d axis, so the step produces no torque.
+constexpr float kAlignRampS = 0.3f;
+constexpr float kStepFromAmps = 0.5f;
+constexpr float kStepAtS = 0.4f;
 
 constexpr mc::OpenLoopProfile kProfile{
     .align_s = 0.5f,
@@ -40,6 +45,7 @@ constexpr mc::OpenLoopProfile kProfile{
     .boost_volts = 0.0f,
     .volts_per_erad_s = 0.0f,
     .max_volts = 0.0f,
+    .s_curve = true,
 };
 
 // ---- Protection and timing ------------------------------------------------------
@@ -84,6 +90,7 @@ struct CaptureSample {
 };
 std::array<CaptureSample, kCaptureSamples> g_capture{};
 volatile int g_capture_len = 0;
+std::uint32_t g_ticks = 0;  // PWM periods since start
 
 float g_fault_value = 0.0f;
 const char* volatile g_fault_reason = "";
@@ -131,10 +138,12 @@ void on_sample(const board::current_sense::PhaseRaw& raw) {
 
     // Currents were sampled during the PWM built with (g_sin, g_cos).
     const mc::Dq idq = mc::park(mc::clarke(i), g_sin, g_cos);
-    const mc::Dq vdq = g_current.update({kIfAmps, 0.0f}, idq, kDt);
+    const float t = static_cast<float>(g_ticks++) * kDt;
+    const float id_ref = t >= kStepAtS ? kIfAmps : kStepFromAmps * mc::clamp(t / kAlignRampS, 0.0f, 1.0f);
+    const mc::Dq vdq = g_current.update({id_ref, 0.0f}, idq, kDt);
 
     const int n = g_capture_len;
-    if (n < kCaptureSamples) {
+    if (t >= kStepAtS - kDt && n < kCaptureSamples) {
         g_capture[n] = {idq.d, idq.q, vdq.d};
         g_capture_len = n + 1;
     }
@@ -199,7 +208,7 @@ void report(float temp) {
 void print_capture() {
     char buf[64];
     mc::TextBuffer t{buf, sizeof buf};
-    t.str("STEP n t_us id iq vd  (Id ref 0 -> ").fixed(kIfAmps, 2).str(" A)");
+    t.str("STEP n t_us id iq vd  (Id ref ").fixed(kStepFromAmps, 2).str(" -> ").fixed(kIfAmps, 2).str(" A)");
     print_line(t);
     for (int n = 0; n < kCaptureSamples; ++n) {
         const CaptureSample& s = g_capture[n];
@@ -215,6 +224,7 @@ void start() {
     g_sin = 0.0f;
     g_cos = 1.0f;
     g_capture_len = 0;
+    g_ticks = 0;
     board::pwm::set_duty_ticks(board::kPwmArr / 2, board::kPwmArr / 2, board::kPwmArr / 2);
     g_state = State::Running;
     board::pwm::enable_outputs();
@@ -224,7 +234,7 @@ void handle_button_press() {
     switch (g_state) {
         case State::Off:
             start();
-            board::uart::write("start: Id step, align, I/f ramp to 600 rpm\r\n");
+            board::uart::write("start: align, Id step, I/f ramp to 600 rpm\r\n");
             break;
         case State::Running:
             g_state = State::Off;

@@ -50,6 +50,19 @@ TEST_CASE(open_loop_ramps_speed_linearly) {
     CHECK_NEAR(d.volts(), 1.0 + 0.002 * 200.0, 1e-3);
 }
 
+TEST_CASE(open_loop_s_curve_starts_and_ends_without_acceleration) {
+    mc::OpenLoopProfile p = kProfile;
+    p.s_curve = true;
+    mc::OpenLoopDrive d{p};
+    d.start();
+    run_for(d, 0.5f + 0.1f);  // 5 % into the ramp
+    CHECK_NEAR(d.speed_erad_s(), 400.0 * (3 * 0.0025 - 2 * 0.000125), 0.5);
+    run_for(d, 0.9f);  // halfway
+    CHECK_NEAR(d.speed_erad_s(), 200.0, 0.5);
+    run_for(d, 0.9f);  // 95 %
+    CHECK_NEAR(d.speed_erad_s(), 400.0 * (1.0 - (3 * 0.0025 - 2 * 0.000125)), 0.5);
+}
+
 TEST_CASE(open_loop_reaches_run_at_target) {
     mc::OpenLoopDrive d{kProfile};
     d.start();

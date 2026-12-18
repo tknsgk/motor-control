@@ -17,6 +17,7 @@ struct OpenLoopProfile {
     float boost_volts;       // voltage offset (covers the resistive drop)
     float volts_per_erad_s;  // back-EMF constant used for V/f
     float max_volts;         // hard limit on the amplitude
+    bool s_curve = false;    // smoothstep speed ramp: zero acceleration at both ends
 };
 
 class OpenLoopDrive {
@@ -54,7 +55,10 @@ public:
                 return;
             case Phase::Ramp:
                 time_ += dt;
-                speed_ = p_.target_erad_s * clamp(time_ / p_.ramp_s, 0.0f, 1.0f);
+                {
+                    const float x = clamp(time_ / p_.ramp_s, 0.0f, 1.0f);
+                    speed_ = p_.target_erad_s * (p_.s_curve ? x * x * (3.0f - 2.0f * x) : x);
+                }
                 if (time_ >= p_.ramp_s) phase_ = Phase::Run;
                 break;
             case Phase::Run:
