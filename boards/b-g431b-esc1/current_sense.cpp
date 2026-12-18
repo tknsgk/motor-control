@@ -17,6 +17,8 @@ constexpr std::uint32_t kOpampGain16Bias = 0b01011u << OPAMP_CSR_PGGAIN_Pos;
 // ADC sampling times (SMPR codes).
 constexpr std::uint32_t kSmp6_5 = 0b001;    // 6.5 cycles, phase currents
 constexpr std::uint32_t kSmp47_5 = 0b100;   // 47.5 cycles, slow aux signals
+constexpr std::uint32_t kSmp640_5 = 0b111;  // 640.5 cycles, internal reference
+constexpr std::uintptr_t kVrefintCalAddr = 0x1FFF75AA;  // datasheet: VREFINT_CAL at 3.0 V
 
 // Injected trigger: TIM1_TRGO (= OC4REF).
 constexpr std::uint32_t kJextselTim1Trgo = 0;
@@ -58,7 +60,7 @@ void init_adcs() {
     RCC->AHB2ENR |= RCC_AHB2ENR_ADC12EN;
     (void)RCC->AHB2ENR;
     // Synchronous clock HCLK / 4 = 42.5 MHz.
-    ADC12_COMMON->CCR = (0b11u << ADC_CCR_CKMODE_Pos);
+    ADC12_COMMON->CCR = (0b11u << ADC_CCR_CKMODE_Pos) | ADC_CCR_VREFEN;
 
     gpio::set_analog(GPIOA, 0);   // bus voltage
     gpio::set_analog(GPIOB, 14);  // temperature
@@ -69,7 +71,8 @@ void init_adcs() {
 
     ADC1->SMPR1 = (kSmp47_5 << ADC_SMPR1_SMP1_Pos) | (kSmp6_5 << ADC_SMPR1_SMP3_Pos) |
                   (kSmp47_5 << ADC_SMPR1_SMP5_Pos);
-    ADC1->SMPR2 = (kSmp47_5 << ADC_SMPR2_SMP11_Pos) | (kSmp6_5 << ADC_SMPR2_SMP12_Pos);
+    ADC1->SMPR2 = (kSmp47_5 << ADC_SMPR2_SMP11_Pos) | (kSmp6_5 << ADC_SMPR2_SMP12_Pos) |
+                  (kSmp640_5 << ADC_SMPR2_SMP18_Pos);  // VREFINT needs >= 4 us
     ADC2->SMPR1 = (kSmp6_5 << ADC_SMPR1_SMP3_Pos);
 
     // Injected sequences, started by the rising edge of TIM1 OC4REF (via TRGO).
@@ -105,6 +108,13 @@ std::uint16_t read_aux(Aux channel) {
     while (!(ADC1->ISR & ADC_ISR_EOC)) {
     }
     return static_cast<std::uint16_t>(ADC1->DR);
+}
+
+float read_vdda() {
+    // VREFINT_CAL: raw VREFINT reading at VDDA = 3.0 V, stored at production.
+    const auto cal = *reinterpret_cast<const volatile std::uint16_t*>(kVrefintCalAddr);
+    const std::uint16_t raw = read_aux(Aux::VrefInt);
+    return raw > 0 ? 3.0f * static_cast<float>(cal) / static_cast<float>(raw) : 0.0f;
 }
 
 }  // namespace board::current_sense

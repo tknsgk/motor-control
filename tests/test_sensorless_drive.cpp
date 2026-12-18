@@ -1,6 +1,7 @@
 #include "sensorless_drive.hpp"
 
 #include <cmath>
+#include <initializer_list>
 
 #include "check.hpp"
 
@@ -21,6 +22,7 @@ mc::SensorlessConfig config() {
         .pole_pairs = kP,
         .r_ohm = kR,
         .l_henry = kL,
+        .lambda = kLambda,
         .current_gains = mc::current_loop_gains(kR, kL, mc::kTwoPi * 500.0f),
         .vmax = 6.0f,
         .observer_wo = mc::kTwoPi * 400.0f,
@@ -35,6 +37,7 @@ mc::SensorlessConfig config() {
         .handover_rpm = 600.0f,
         .lock_angle_rad = 5.0f * mc::kPi / 180.0f,
         .lock_speed_tol = 0.05f,
+        .lock_emf_tol = 0.3f,
         .lock_s = 0.2f,
         .lock_timeout_s = 1.0f,
         .id_fade_s = 0.5f,
@@ -54,6 +57,8 @@ struct Motor {
     float w_mech = 0.0f;
     mc::AlphaBeta i{0.0f, 0.0f};
     bool locked = false;
+    float r = kR;  // actual winding, may differ from the drive's model
+    float l = kL;
 
     float rpm() const { return w_mech * 60.0f / mc::kTwoPi; }
 
@@ -65,8 +70,8 @@ struct Motor {
             const float c = std::cos(theta);
             const float we = kP * w_mech;
             const mc::AlphaBeta e{-kLambda * we * s, kLambda * we * c};
-            i.alpha += (v.alpha - kR * i.alpha - e.alpha) / kL * h;
-            i.beta += (v.beta - kR * i.beta - e.beta) / kL * h;
+            i.alpha += (v.alpha - r * i.alpha - e.alpha) / l * h;
+            i.beta += (v.beta - r * i.beta - e.beta) / l * h;
             if (!locked) {
                 const float iq = -i.alpha * s + i.beta * c;
                 const float torque = 1.5f * kP * kLambda * iq;
@@ -173,6 +178,20 @@ TEST_CASE(sensorless_faults_without_lock_on_stalled_rotor) {
     r.run(0.2f);
     CHECK(r.drive.state() == State::Fault);
     CHECK(r.drive.fault() == Fault::NoLock);
+}
+
+// On a stalled rotor, an inductance larger than the model leaves w * dL * Id on
+// the q axis: an "EMF" that rotates with the I/f current. It must not pass for a lock.
+TEST_CASE(sensorless_no_lock_on_stalled_rotor_with_inductance_mismatch) {
+    for (const float scale : {1.5f, 2.0f}) {
+        Rig r;
+        r.motor.locked = true;
+        r.motor.l = kL * scale;
+        r.drive.start();
+        r.run(5.0f);
+        CHECK(r.drive.state() == State::Fault);
+        CHECK(r.drive.fault() == Fault::NoLock);
+    }
 }
 
 namespace {

@@ -36,6 +36,7 @@ constexpr mc::SensorlessConfig kDriveConfig{
     .pole_pairs = motor::kPolePairs,
     .r_ohm = motor::kRphase,
     .l_henry = motor::kLphase,
+    .lambda = motor::kLambda,
     .current_gains = mc::current_loop_gains(motor::kRphase, motor::kLphase, mc::kTwoPi * 500.0f),
     .vmax = 6.0f,
     .observer_wo = mc::kTwoPi * 400.0f,
@@ -50,6 +51,7 @@ constexpr mc::SensorlessConfig kDriveConfig{
     .handover_rpm = 600.0f,
     .lock_angle_rad = 5.0f * mc::kPi / 180.0f,
     .lock_speed_tol = 0.05f,
+    .lock_emf_tol = 0.3f,
     .lock_s = 0.2f,
     .lock_timeout_s = 1.0f,
     .id_fade_s = 0.5f,
@@ -278,6 +280,8 @@ int main() {
 
     float pot = static_cast<float>(board::current_sense::read_aux(board::current_sense::Aux::Potentiometer));
     float temp = 25.0f;
+    float vdda_min = 9.0f;
+    float vdda_max = 0.0f;
     int pressed_polls = 0;
     std::uint32_t last_poll = board::millis();
     std::uint32_t last_report = last_poll;
@@ -290,6 +294,9 @@ int main() {
             using board::current_sense::Aux;
             g_vbus = kBusScale.to_volts(board::current_sense::read_aux(Aux::BusVoltage));
             temp = kTempScale.to_celsius(board::current_sense::read_aux(Aux::Temperature));
+            const float vdda = board::current_sense::read_vdda();
+            if (vdda < vdda_min) vdda_min = vdda;
+            if (vdda > vdda_max) vdda_max = vdda;
             pot += kPotFilter * (static_cast<float>(board::current_sense::read_aux(Aux::Potentiometer)) - pot);
             const float cmd = pot_to_rpm(pot);
             g_drive.set_speed_rpm(cmd);
@@ -437,7 +444,10 @@ int main() {
                 t.str(" Vd=").fixed(w.vd / n, 2).str(" Vq=").fixed(w.vq / n, 2);
             }
             t.str(" Ipk=").fixed(w.peak, 2).str(" Vbus=").fixed(g_vbus, 2).str(" T=").fixed(temp, 1);
+            t.str(" VDDA=").fixed(vdda_min, 3).str("/").fixed(vdda_max, 3);
             print_line(t);
+            vdda_min = 9.0f;
+            vdda_max = 0.0f;
         }
     }
 }

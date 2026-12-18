@@ -19,6 +19,7 @@ struct SensorlessConfig {
     int pole_pairs;
     float r_ohm;
     float l_henry;
+    float lambda;            // flux linkage [V s/rad]
     PiGains current_gains;
     float vmax;              // |Vdq| limit
     float observer_wo;       // observer error poles [rad/s]
@@ -33,6 +34,7 @@ struct SensorlessConfig {
     float handover_rpm;
     float lock_angle_rad;    // hand-over when the estimate matches the I/f angle...
     float lock_speed_tol;    // ...and speed (relative)...
+    float lock_emf_tol;      // ...and |EMF| matches lambda * w (relative)...
     float lock_s;            // ...for this long
     float lock_timeout_s;    // at handover_rpm without lock -> fault
     float id_fade_s;         // Id -> 0 after the hand-over
@@ -123,8 +125,12 @@ public:
             if (ol_.phase() == OpenLoopDrive::Phase::Run) {
                 at_speed_t_ += dt;
                 const float w_if = ol_.speed_erad_s();
+                const AlphaBeta& e = observer_.emf();
+                const float e_mag = std::sqrt(e.alpha * e.alpha + e.beta * e.beta);
+                const float e_expected = c_.lambda * w_if;
                 const bool locked = std::fabs(dtheta_) < c_.lock_angle_rad &&
-                                    std::fabs(pll_.speed() - w_if) < c_.lock_speed_tol * w_if;
+                                    std::fabs(pll_.speed() - w_if) < c_.lock_speed_tol * w_if &&
+                                    std::fabs(e_mag - e_expected) < c_.lock_emf_tol * e_expected;
                 lock_t_ = locked ? lock_t_ + dt : 0.0f;
                 if (lock_t_ >= c_.lock_s) {
                     hand_over(id_ref);
