@@ -18,7 +18,7 @@ using SampleCallback = void (*)(const PhaseRaw&);
 void init(SampleCallback on_sample);
 
 // Blocking ADC1 regular conversion of an auxiliary channel.
-enum class Aux : std::uint8_t { BusVoltage = 1, Temperature = 5 };
+enum class Aux : std::uint8_t { BusVoltage = 1, Temperature = 5, Potentiometer = 11 };
 std::uint16_t read_aux(Aux channel);
 
 }  // namespace board::current_sense

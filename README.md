@@ -38,7 +38,7 @@ own design, then compared against that baseline on the bench.
 2. **Open-loop rotation** — done: V/f to 600 rpm, smooth, ~2.2 A (`app/bringup_open_loop.cpp`)
 3. **Current PI control** — done: dq PI loop, Id = 2 A with imposed angle (I/f) to 600 rpm (`app/bringup_current_loop.cpp`)
 4. **Sensorless** — done: back-EMF observer + PLL, hand-over from I/f at 600 rpm, speed PI to 1200 rpm (`app/bringup_sensorless.cpp`)
-5. Speed loop, state machine, protections
+5. **Speed control** — done: speed PI from identified inertia, state machine, potentiometer command, protections (`app/sensorless_speed.cpp`)
 
 ## Getting started
 
@@ -227,6 +227,38 @@ No visible jerk at the hand-over; smooth at 1200 rpm with 0.1 A of Iq.
 The speed dips to ~550 rpm right after the hand-over and lags the ramp by
 ~30 rpm (speed PI tuning). The estimate is usable from ~300 rpm; below that
 the EMF is a few tens of mV.
+
+## Sensorless speed control
+
+`app/sensorless_speed.cpp` with `control/sensorless_drive.hpp`:
+
+- States: Idle -> Align -> I/f (OpenLoop) -> Run -> Stopping -> Idle, plus Fault.
+  Stop before the hand-over cuts the power at once; from Run the speed
+  ramps down to 400 rpm, then the motor coasts.
+- Speed command from the potentiometer (PB12): 500 rpm (counter-clockwise end)
+  to 3000 rpm, slew-limited to 1000 rpm/s.
+- Speed PI from the plant dw/dt = b * Iq, b = p * Kt / J, with the rotor
+  inertia J = 5.1e-6 kg m^2 identified from a speed step (0.215 A of Iq
+  gave ~890 rad/s^2). Crossover 10 Hz, PI zero at 2.5 Hz.
+- Drive faults: no lock within 1 s at the hand-over speed, estimate below
+  300 rpm, overspeed above 3600 rpm. The first two restart the sequence
+  after 1 s, up to 3 attempts.
+- Protection trips (latched until the button): phase current > 8 A,
+  bus voltage outside 8..18.4 V, board temperature > 70 C.
+
+The sequence is tested on the host against a simulated motor (electrical
+and mechanical model, one-period voltage delay): `tests/test_sensorless_drive.cpp`.
+
+Result on the bench (15 V, no load): reference and estimated speed agree
+within 1-2 rpm while the knob is turned between 500 and 1040 rpm;
+Iq ~0.09 A, phase peak ~0.24 A.
+
+```
+RUN  cmd=958 ref=979 rpm=980 Iq=0.089 Ipk=0.24
+stop
+STOP cmd=1043 ref=553 rpm=554 Iq=0.067 Ipk=0.21
+stopped
+```
 
 ## About MCSDK
 

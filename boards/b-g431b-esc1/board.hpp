@@ -33,6 +33,7 @@ inline constexpr float kCurrentSenseGain = 9.14f;
 // ---- Other analog inputs -----------------------------------------------------
 //   Bus voltage: PA0  -> ADC1_IN1, divider ratio below
 //   Temperature: PB14 -> ADC1_IN5, NTC front-end (V0 at T0, slope dV/dT)
+//   Potentiometer: PB12 -> ADC1_IN11
 inline constexpr float kBusDividerRatio = 0.09625565f;
 inline constexpr float kTempV0 = 1.4f;        // volts at kTempT0
 inline constexpr float kTempT0 = 25.0f;       // degC

@@ -1,0 +1,173 @@
+#include "sensorless_drive.hpp"
+
+#include <cmath>
+
+#include "check.hpp"
+
+namespace {
+
+constexpr int kP = 7;
+constexpr float kR = 0.4f;
+constexpr float kL = 148e-6f;
+constexpr float kLambda = 2.0e-3f;
+constexpr float kJ = 5.1e-6f;
+constexpr float kCoulomb = 1.0e-3f;  // N m
+constexpr float kViscous = 8.0e-6f;  // N m s/rad
+constexpr float kDt = 1.0f / 16000.0f;
+
+mc::SensorlessConfig config() {
+    const float b = kP * 1.5f * kP * kLambda / kJ;
+    return {
+        .pole_pairs = kP,
+        .r_ohm = kR,
+        .l_henry = kL,
+        .current_gains = mc::current_loop_gains(kR, kL, mc::kTwoPi * 500.0f),
+        .vmax = 6.0f,
+        .observer_wo = mc::kTwoPi * 400.0f,
+        .pll_gains = mc::pll_gains(mc::kTwoPi * 40.0f),
+        .pll_emin = 0.05f,
+        .speed_gains = mc::speed_loop_gains(b, mc::kTwoPi * 10.0f),
+        .iq_max = 2.0f,
+        .start_amps = 2.0f,
+        .align_ramp_s = 0.3f,
+        .align_s = 0.5f,
+        .if_ramp_s = 3.0f,
+        .handover_rpm = 600.0f,
+        .lock_angle_rad = 5.0f * mc::kPi / 180.0f,
+        .lock_speed_tol = 0.05f,
+        .lock_s = 0.2f,
+        .lock_timeout_s = 1.0f,
+        .id_fade_s = 0.5f,
+        .accel_rpm_s = 1000.0f,
+        .run_min_rpm = 500.0f,
+        .run_max_rpm = 3000.0f,
+        .stop_rpm = 400.0f,
+        .min_rpm = 300.0f,
+        .max_rpm = 3600.0f,
+    };
+}
+
+// Surface PM motor with inertia and friction.
+struct Motor {
+    float theta = 1.0f;  // electrical
+    float w_mech = 0.0f;
+    mc::AlphaBeta i{0.0f, 0.0f};
+    bool locked = false;
+
+    float rpm() const { return w_mech * 60.0f / mc::kTwoPi; }
+
+    void advance(const mc::AlphaBeta& v, float dt) {
+        constexpr int kSub = 10;
+        const float h = dt / kSub;
+        for (int k = 0; k < kSub; ++k) {
+            const float s = std::sin(theta);
+            const float c = std::cos(theta);
+            const float we = kP * w_mech;
+            const mc::AlphaBeta e{-kLambda * we * s, kLambda * we * c};
+            i.alpha += (v.alpha - kR * i.alpha - e.alpha) / kL * h;
+            i.beta += (v.beta - kR * i.beta - e.beta) / kL * h;
+            if (!locked) {
+                const float iq = -i.alpha * s + i.beta * c;
+                const float torque = 1.5f * kP * kLambda * iq;
+                const float friction = kCoulomb * mc::clamp(w_mech / 0.5f, -1.0f, 1.0f) + kViscous * w_mech;
+                w_mech += (torque - friction) / kJ * h;
+            }
+            theta = mc::wrap_angle(theta + kP * w_mech * h);
+        }
+    }
+};
+
+struct Rig {
+    mc::SensorlessDrive drive{config()};
+    Motor motor;
+    mc::AlphaBeta v_prev{0.0f, 0.0f};
+
+    // The voltage computed now acts from the next period on.
+    void run(float seconds) {
+        const int n = static_cast<int>(seconds / kDt + 0.5f);
+        for (int k = 0; k < n; ++k) {
+            const mc::AlphaBeta v = drive.step(motor.i, kDt);
+            motor.advance(v_prev, kDt);
+            v_prev = v;
+        }
+    }
+};
+
+using State = mc::SensorlessDrive::State;
+using Fault = mc::SensorlessDrive::Fault;
+
+}  // namespace
+
+TEST_CASE(sensorless_starts_hands_over_and_holds_speed) {
+    Rig r;
+    r.drive.set_speed_rpm(1500.0f);
+    r.drive.start();
+    r.run(0.4f);
+    CHECK(r.drive.state() == State::Align);
+    r.run(3.4f);  // through the I/f ramp
+    CHECK(r.drive.state() == State::Run);
+    CHECK(std::fabs(r.drive.handover_angle_error()) < 5.0f * mc::kPi / 180.0f);
+    r.run(3.0f);
+    CHECK(r.drive.state() == State::Run);
+    CHECK_NEAR(r.drive.reference_rpm(), 1500.0, 1e-3);
+    CHECK_NEAR(r.drive.speed_rpm(), 1500.0, 20.0);
+    CHECK_NEAR(r.motor.rpm(), 1500.0, 20.0);
+    CHECK_NEAR(r.drive.current_dq().d, 0.0, 0.05);
+}
+
+TEST_CASE(sensorless_follows_command_at_slew_rate) {
+    Rig r;
+    r.drive.set_speed_rpm(1000.0f);
+    r.drive.start();
+    r.run(5.0f);
+    CHECK_NEAR(r.motor.rpm(), 1000.0, 20.0);
+    r.drive.set_speed_rpm(2000.0f);
+    r.run(0.5f);  // 1000 rpm/s
+    CHECK_NEAR(r.drive.reference_rpm(), 1500.0, 1.0);
+    r.run(1.5f);
+    CHECK_NEAR(r.motor.rpm(), 2000.0, 30.0);
+}
+
+TEST_CASE(sensorless_clamps_command) {
+    Rig r;
+    r.drive.set_speed_rpm(100.0f);
+    r.drive.start();
+    r.run(5.0f);
+    CHECK(r.drive.state() == State::Run);
+    CHECK_NEAR(r.drive.reference_rpm(), 500.0, 1e-3);
+}
+
+TEST_CASE(sensorless_stop_decelerates_then_coasts) {
+    Rig r;
+    r.drive.set_speed_rpm(1200.0f);
+    r.drive.start();
+    r.run(5.0f);
+    r.drive.stop();
+    CHECK(r.drive.state() == State::Stopping);
+    r.run(1.5f);  // 1200 -> 400 rpm at 1000 rpm/s
+    CHECK(r.drive.state() == State::Idle);
+    CHECK(r.drive.fault() == Fault::None);
+    const mc::AlphaBeta v = r.drive.step(r.motor.i, kDt);
+    CHECK_NEAR(v.alpha, 0.0, 1e-9);
+    CHECK_NEAR(v.beta, 0.0, 1e-9);
+}
+
+TEST_CASE(sensorless_stop_before_hand_over_is_immediate) {
+    Rig r;
+    r.drive.start();
+    r.run(1.0f);
+    CHECK(r.drive.state() == State::OpenLoop);
+    r.drive.stop();
+    CHECK(r.drive.state() == State::Idle);
+}
+
+TEST_CASE(sensorless_faults_without_lock_on_stalled_rotor) {
+    Rig r;
+    r.motor.locked = true;
+    r.drive.start();
+    r.run(3.5f + 0.9f);
+    CHECK(r.drive.active());
+    r.run(0.2f);
+    CHECK(r.drive.state() == State::Fault);
+    CHECK(r.drive.fault() == Fault::NoLock);
+}

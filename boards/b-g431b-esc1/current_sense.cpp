@@ -62,13 +62,14 @@ void init_adcs() {
 
     gpio::set_analog(GPIOA, 0);   // bus voltage
     gpio::set_analog(GPIOB, 14);  // temperature
+    gpio::set_analog(GPIOB, 12);  // potentiometer
 
     enable_adc(ADC1);
     enable_adc(ADC2);
 
     ADC1->SMPR1 = (kSmp47_5 << ADC_SMPR1_SMP1_Pos) | (kSmp6_5 << ADC_SMPR1_SMP3_Pos) |
                   (kSmp47_5 << ADC_SMPR1_SMP5_Pos);
-    ADC1->SMPR2 = (kSmp6_5 << ADC_SMPR2_SMP12_Pos);
+    ADC1->SMPR2 = (kSmp47_5 << ADC_SMPR2_SMP11_Pos) | (kSmp6_5 << ADC_SMPR2_SMP12_Pos);
     ADC2->SMPR1 = (kSmp6_5 << ADC_SMPR1_SMP3_Pos);
 
     // Injected sequences, started by the rising edge of TIM1 OC4REF (via TRGO).
