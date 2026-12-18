@@ -36,6 +36,12 @@ HAL/LL drivers.
 - Zero-current offset of the current amplifiers: ~2540 counts (≈2.04 V), not mid-scale.
 - Current scale: 0.02938 A/count (3 mΩ shunt, total gain 9.14).
 - Noise with the power stage off: about ±0.02 A averaged, ±0.12 A peak.
+- Power stage on at a fixed 50 % duty (motor connected, 15 V): phase currents
+  stay below 0.03 A, peak 0.18 A, bus voltage unchanged. The board
+  temperature rose from 31.4 °C to 35.4 °C in 30 s (switching and gate-driver
+  losses with no load current) and falls again once off.
+- The zero-current offsets drift by about 1 count (~0.03 A) as the board warms
+  up. Re-calibrating while stopped is worth adding in later stages.
 
 ## Notes learned the hard way
 

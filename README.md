@@ -34,7 +34,7 @@ own design, then compared against that baseline on the bench.
 
 ## Roadmap
 
-1. **PWM + current sensing** — sensing verified with the power stage off; power-stage-on test pending (`app/bringup_current_sense.cpp`)
+1. **PWM + current sensing** — done, verified on hardware with the power stage off and on (`app/bringup_current_sense.cpp`)
 2. Open-loop rotation
 3. Current PI control (FOC)
 4. Sensorless: back-EMF observer + PLL
