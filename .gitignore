@@ -1,4 +1,4 @@
-﻿# build outputs
+# build outputs
 build/
 *.o
 *.obj
@@ -8,3 +8,4 @@ build/
 *.elf
 # editor
 .vscode/
+reference/mcsdk-baseline/local/

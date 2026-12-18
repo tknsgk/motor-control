@@ -27,7 +27,7 @@ own design, then compared against that baseline on the bench.
 | `comm/` | PC communication, log formatting |
 | `boards/b-g431b-esc1/` | Board support: startup, clocks, PWM, ADC/OPAMP, UART |
 | `motors/` | Motor constants and gains |
-| `reference/mcsdk-baseline/` | MCSDK-generated reference firmware (binary only) |
+| `reference/mcsdk-baseline/` | How the MCSDK reference firmware was configured (image kept locally, not in git) |
 | `third_party/cmsis/` | Arm CMSIS-Core and ST device headers (Apache-2.0) |
 | `tests/` | Host unit tests |
 | `tools/` | Build, flash, monitor and test scripts (Windows `.ps1`, Linux `.sh`) |
@@ -270,7 +270,8 @@ board's shunt/OPAMP/ADC chain samples them: [docs/measurements.md](docs/measurem
 The MCSDK sources are © STMicroelectronics (license SLA0044) and are not
 included. The code here is written from scratch; where a part was studied
 from MCSDK, the source file says so ("Reference: MCSDK ...").
-`reference/mcsdk-baseline` holds only the MCSDK-built binary.
+`reference/mcsdk-baseline` documents the MCSDK configuration used for
+comparison; the MCSDK-built image itself is not distributed.
 
 ## License
 

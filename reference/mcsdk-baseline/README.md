@@ -4,13 +4,15 @@ Known-good firmware generated with ST Motor Control SDK 6.4.2 (MC Workbench)
 for the B-G431B-ESC1 driving the SunnySky motor (sensorless FOC, STO + PLL).
 Everything written here is compared against it.
 
-Only the binary images are kept here. The MCSDK sources are © STMicroelectronics
-(license SLA0044) and are not part of this repository.
+The firmware itself is not in this repository: it is built from the MCSDK
+sources, © STMicroelectronics (license SLA0044). Generate it with MC Workbench
+using the parameters below, build it in STM32CubeIDE, and put the images in
+`local/` (ignored by git):
 
 | File | Description |
 |---|---|
-| `sunnysky_test.bin` | Raw image, load at 0x08000000 (~40 KB) |
-| `sunnysky_test.hex` | Same image as Intel HEX |
+| `local/sunnysky_test.bin` | Raw image, load at 0x08000000 (~40 KB) |
+| `local/sunnysky_test.hex` | Same image as Intel HEX |
 
 ## Flash
 
@@ -18,17 +20,17 @@ Windows:
 
 ```powershell
 # drag & drop: copy the .bin onto the ST-LINK USB drive (DIS_G431CB)
-powershell -ExecutionPolicy Bypass -File tools\flash.ps1 -Image reference\mcsdk-baseline\sunnysky_test.bin
+powershell -ExecutionPolicy Bypass -File tools\flash.ps1 -Image reference\mcsdk-baseline\local\sunnysky_test.bin
 # or OpenOCD with verify
-powershell -ExecutionPolicy Bypass -File tools\flash.ps1 -Image reference\mcsdk-baseline\sunnysky_test.hex
+powershell -ExecutionPolicy Bypass -File tools\flash.ps1 -Image reference\mcsdk-baseline\local\sunnysky_test.hex
 ```
 
 Linux:
 
 ```bash
-cp reference/mcsdk-baseline/sunnysky_test.bin /media/$USER/DIS_G431CB/
+cp reference/mcsdk-baseline/local/sunnysky_test.bin /media/$USER/DIS_G431CB/
 # or
-tools/flash.sh reference/mcsdk-baseline/sunnysky_test.hex
+tools/flash.sh reference/mcsdk-baseline/local/sunnysky_test.hex
 ```
 
 ## Run
