@@ -275,5 +275,7 @@ comparison; the MCSDK-built image itself is not distributed.
 
 ## License
 
-Own code: not decided yet. `third_party/cmsis`: Apache-2.0 (see the license
-files in that folder).
+Own code: MIT, see [LICENSE](LICENSE). `third_party/cmsis`: Apache-2.0 (see
+the license files in that folder).
+
+This drives real power electronics and motors; use at your own risk.
