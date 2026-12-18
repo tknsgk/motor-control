@@ -54,6 +54,7 @@ target_include_directories(mc_core INTERFACE
     ${CMAKE_SOURCE_DIR}/core
     ${CMAKE_SOURCE_DIR}/comm
     ${CMAKE_SOURCE_DIR}/control
+    ${CMAKE_SOURCE_DIR}/estimation
     ${CMAKE_SOURCE_DIR}/motors)
 
 # ---- Firmware images -------------------------------------------------------------
@@ -72,3 +73,4 @@ endfunction()
 add_firmware(bringup_current_sense app/bringup_current_sense.cpp)
 add_firmware(bringup_open_loop app/bringup_open_loop.cpp)
 add_firmware(bringup_current_loop app/bringup_current_loop.cpp)
+add_firmware(bringup_sensorless app/bringup_sensorless.cpp)

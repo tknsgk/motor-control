@@ -28,6 +28,13 @@ constexpr float wrap_angle(float a) {
     return a;
 }
 
+// Wrap into [-pi, pi). Meant for small steps, not arbitrary angles.
+constexpr float wrap_angle_signed(float a) {
+    while (a >= kPi) a -= kTwoPi;
+    while (a < -kPi) a += kTwoPi;
+    return a;
+}
+
 // Mechanical rpm <-> electrical rad/s.
 constexpr float rpm_to_erad_s(float rpm, int pole_pairs) {
     return rpm * kTwoPi / 60.0f * static_cast<float>(pole_pairs);

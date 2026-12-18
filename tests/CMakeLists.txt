@@ -9,12 +9,14 @@ add_executable(unit_tests
     test_svpwm.cpp
     test_open_loop.cpp
     test_pi_controller.cpp
-    test_current_controller.cpp)
+    test_current_controller.cpp
+    test_estimation.cpp)
 target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/core
     ${CMAKE_SOURCE_DIR}/comm
-    ${CMAKE_SOURCE_DIR}/control)
+    ${CMAKE_SOURCE_DIR}/control
+    ${CMAKE_SOURCE_DIR}/estimation)
 if(MSVC)
     target_compile_options(unit_tests PRIVATE /W4)
 else()
