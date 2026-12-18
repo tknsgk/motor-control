@@ -36,7 +36,7 @@ own design, then compared against that baseline on the bench.
 
 1. **PWM + current sensing** — done, verified on hardware with the power stage off and on (`app/bringup_current_sense.cpp`)
 2. **Open-loop rotation** — done: V/f to 600 rpm, smooth, ~2.2 A (`app/bringup_open_loop.cpp`)
-3. **Current PI control** — done: dq PI loop, Id = 1 A with imposed angle (I/f) to 600 rpm, ~1.1 A (`app/bringup_current_loop.cpp`)
+3. **Current PI control** — done: dq PI loop, Id = 2 A with imposed angle (I/f) to 600 rpm (`app/bringup_current_loop.cpp`)
 4. Sensorless: back-EMF observer + PLL
 5. Speed loop, state machine, protections
 
@@ -172,26 +172,29 @@ gave 2.5 A, i.e. ~0.4 ohm per phase, so the catalog 0.61 ohm is line-to-line.
 `app/bringup_current_loop.cpp` with `core/pi_controller.hpp` and
 `control/foc/current_controller.hpp`:
 
-1. Same align / ramp / run sequence as the open-loop drive, but the angle
-   only defines the dq frame: Id is regulated to 1.0 A, Iq to 0.
-2. PI gains by pole-zero cancellation with a 500 Hz bandwidth:
+1. Align: Id ramps 0 -> 1 A in 0.3 s on phase a, then steps 1 -> 2 A with
+   the rotor already on the d axis (no torque).
+2. I/f: Id = 2 A, Iq = 0 on the imposed angle, which follows an S-curve
+   speed ramp to 600 rpm in 3 s.
+3. PI gains by pole-zero cancellation with a 500 Hz bandwidth:
    Kp = L * wc = 0.465 V/A, Ki = R * wc = 1257 V/(A s) (R = 0.4 ohm, L = 148 uH).
    Anti-windup by conditional integration; the voltage vector is limited to
    a circle of 4 V with d priority.
-3. The first 10 ms of the Id step (0 -> 1 A) are captured at 16 kHz and
-   printed as `STEP n t_us id iq vd` lines.
+4. The first 10 ms of the Id step are captured at 16 kHz and printed as
+   `STEP n t_us id iq vd` lines.
 
 Result on the bench (15 V, no load):
 
 ```
-STEP 3 187 0.676 -0.051 0.357
-STEP 16 1000 0.940 -0.034 0.387
-STEP 24 1500 0.989 -0.017 0.398
-RUN   rpm=600 Id=1.000 Iq=0.000 Vd=0.49 Vq=0.98 Ipk=1.12 Vbus=15.13 T=31.8
+STEP 4 250 1.763 0.034 0.710
+STEP 16 1000 1.920 0.034 0.769
+RUN   rpm=600 Id=2.000 Iq=0.000 Vd=0.82 Vq=1.01 Ipk=2.09 Vbus=15.11 T=34.3
 ```
 
-No overshoot; ~90 % in 1 ms. Supply draw at 600 rpm is 15 V / 0.075 A,
-versus 0.21 A for the V/f drive.
+No overshoot; ~90 % in 1 ms. Supply draw at 600 rpm: 0.183 A at 2 A,
+0.075 A at 1 A, 0.21 A for the V/f drive. The rotor still oscillates
+briefly at the start of the ramp (cogging against the current "spring",
+no damping); 2 A reduces it slightly compared to 1 A.
 
 ## About MCSDK
 

@@ -30,11 +30,11 @@ constexpr float kLphase = 148e-6f;   // henry, catalog 296 uH taken as line-to-l
 constexpr float kBandwidthRadS = mc::kTwoPi * 500.0f;
 constexpr mc::PiGains kCurrentGains = mc::current_loop_gains(kRphase, kLphase, kBandwidthRadS);
 constexpr float kVmax = 4.0f;        // limit on |Vdq|, below Vbus / sqrt(3)
-constexpr float kIfAmps = 1.0f;      // current vector magnitude while dragging
+constexpr float kIfAmps = 2.0f;      // current vector magnitude while dragging
 // Alignment: Id ramps 0 -> kStepFromAmps, then steps to kIfAmps with the rotor
 // already on the d axis, so the step produces no torque.
 constexpr float kAlignRampS = 0.3f;
-constexpr float kStepFromAmps = 0.5f;
+constexpr float kStepFromAmps = 1.0f;
 constexpr float kStepAtS = 0.4f;
 
 constexpr mc::OpenLoopProfile kProfile{
