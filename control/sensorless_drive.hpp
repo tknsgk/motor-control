@@ -42,6 +42,9 @@ struct SensorlessConfig {
     float stop_rpm;          // stop: decelerate to this, then coast
     float min_rpm;           // estimate below this while running -> fault
     float max_rpm;           // estimate above this -> fault
+    // Angle correction after the hand-over, in PWM periods at the estimated
+    // speed: angle = PLL angle + angle_lead_periods * w * dt.
+    float angle_lead_periods;
 };
 
 class SensorlessDrive {
@@ -64,7 +67,8 @@ public:
           current_(c.current_gains, c.vmax),
           observer_(c.r_ohm, c.l_henry, c.observer_wo),
           pll_(c.pll_gains, c.pll_emin),
-          speed_pi_(c.speed_gains, -c.iq_max, c.iq_max) {}
+          speed_pi_(c.speed_gains, -c.iq_max, c.iq_max),
+          lead_(c.angle_lead_periods) {}
 
     // From Idle or Fault.
     void start() {
@@ -96,6 +100,8 @@ public:
     void abort() { off(State::Idle); }
 
     void set_speed_rpm(float rpm) { command_rpm_ = rpm; }
+    void set_angle_lead(float periods) { lead_ = periods; }
+    float angle_lead() const { return lead_; }
 
     // One PWM period. i: currents sampled now. Returns the voltage for the next period.
     AlphaBeta step(const AlphaBeta& i, float dt) {
@@ -144,7 +150,7 @@ public:
 
             const float iq_ref = speed_pi_.update(rpm_to_erad_s(ref_rpm_, c_.pole_pairs) - pll_.speed(), dt);
             vdq_ = current_.update({id_ref, iq_ref}, idq_, dt);
-            angle = pll_.angle();
+            angle = wrap_angle(pll_.angle() + lead_ * pll_.speed() * dt);
             dtheta_ = 0.0f;
         }
 
@@ -217,6 +223,7 @@ private:
     float id_handover_ = 0.0f;
     float dtheta_ = 0.0f;
     float handover_dtheta_ = 0.0f;
+    float lead_;
 };
 
 }  // namespace mc

@@ -239,6 +239,18 @@ the EMF is a few tens of mV.
 - Speed PI from the plant dw/dt = b * Iq, b = p * Kt / J, with the rotor
   inertia J = 5.1e-6 kg m^2 identified from a speed step (0.215 A of Iq
   gave ~890 rad/s^2). Crossover 10 Hz, PI zero at 2.5 Hz.
+- Angle correction after the hand-over: the PLL angle is used 1.5 PWM periods
+  earlier (`angle_lead_periods = -1.5`). Without it, the angle is ~12 deg ahead
+  at 3000 rpm and back-EMF leaks into Vd. Measured by sweeping the correction
+  at 3000 rpm (the firmware does this once per start above 2900 rpm):
+
+  | Lead [periods] | 0 | -0.5 | -1.0 | **-1.5** | -2.0 | -3.0 |
+  |---|---|---|---|---|---|---|
+  | Vd [V] | 0.929 | 0.596 | 0.268 | **-0.062** | -0.391 | -1.043 |
+  | Vq [V] | 4.748 | 4.812 | 4.844 | **4.852** | 4.837 | 4.742 |
+
+  Expected Vd with no angle error: R Id - w L Iq = -0.044 V. The host
+  simulation gives the same optimum (`tests/test_sensorless_drive.cpp`).
 - Drive faults: no lock within 1 s at the hand-over speed, estimate below
   300 rpm, overspeed above 3600 rpm. The first two restart the sequence
   after 1 s, up to 3 attempts.

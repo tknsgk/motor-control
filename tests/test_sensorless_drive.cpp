@@ -44,6 +44,7 @@ mc::SensorlessConfig config() {
         .stop_rpm = 400.0f,
         .min_rpm = 300.0f,
         .max_rpm = 3600.0f,
+        .angle_lead_periods = -1.5f,
     };
 }
 
@@ -78,7 +79,9 @@ struct Motor {
 };
 
 struct Rig {
-    mc::SensorlessDrive drive{config()};
+    explicit Rig(const mc::SensorlessConfig& c = config()) : drive{c} {}
+
+    mc::SensorlessDrive drive;
     Motor motor;
     mc::AlphaBeta v_prev{0.0f, 0.0f};
 
@@ -170,4 +173,37 @@ TEST_CASE(sensorless_faults_without_lock_on_stalled_rotor) {
     r.run(0.2f);
     CHECK(r.drive.state() == State::Fault);
     CHECK(r.drive.fault() == Fault::NoLock);
+}
+
+namespace {
+// |Vd - (R Id - w L Iq)| at 3000 rpm: the d-axis voltage not explained by the
+// winding model, i.e. back-EMF leaking into d through an angle error.
+float vd_error_at_3000rpm(float lead) {
+    mc::SensorlessConfig c = config();
+    c.angle_lead_periods = lead;
+    Rig r{c};
+    r.drive.set_speed_rpm(3000.0f);
+    r.drive.start();
+    r.run(7.0f);
+    float sum = 0.0f;
+    constexpr int kN = 1600;
+    for (int k = 0; k < kN; ++k) {
+        r.run(kDt);
+        const float w = kP * r.motor.w_mech;
+        const mc::Dq i = r.drive.current_dq();
+        sum += r.drive.voltage_dq().d - (kR * i.d - w * kL * i.q);
+    }
+    return std::fabs(sum / kN);
+}
+}  // namespace
+
+TEST_CASE(sensorless_angle_lead_removes_d_axis_emf_leak) {
+    const float e0 = vd_error_at_3000rpm(0.0f);
+    float best = e0;
+    for (float lead = -0.5f; lead >= -3.0f; lead -= 0.5f) {
+        const float e = vd_error_at_3000rpm(lead);
+        if (e < best) best = e;
+    }
+    CHECK(e0 > 0.2f);           // uncompensated: clear leak at 3000 rpm
+    CHECK(best < 0.1f * e0);    // a negative lead removes almost all of it
 }

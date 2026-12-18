@@ -2,6 +2,8 @@
 // Retries the start after a lost estimate; trips on current, bus voltage,
 // temperature and overspeed. Captures phase-current waveforms at the end of
 // the I/f ramp and whenever the speed has been steady at a new command.
+// Once per start, when steady at >= kSweepMinRpm, sweeps the angle lead and
+// prints Vd/Vq/Iq for each value.
 
 #include <array>
 #include <cmath>
@@ -57,6 +59,8 @@ constexpr mc::SensorlessConfig kDriveConfig{
     .stop_rpm = 400.0f,
     .min_rpm = 300.0f,
     .max_rpm = 3600.0f,
+    // The PLL angle is ahead of the sample by ~1.5 periods (measured: Vd vs lead at 3000 rpm).
+    .angle_lead_periods = -1.5f,
 };
 
 // ---- Application ------------------------------------------------------------------
@@ -66,6 +70,10 @@ constexpr float kPotFilter = 0.1f;  // per 10 ms poll
 constexpr std::uint32_t kSteadyMs = 1000;     // steady this long before a capture
 constexpr float kSteadyRpm = 5.0f;
 constexpr float kRecaptureRpm = 50.0f;        // new capture once the command moved this far
+constexpr float kSweepMinRpm = 2900.0f;
+constexpr std::array<float, 7> kSweepLeads{0.0f, -0.5f, -1.0f, -1.5f, -2.0f, -2.5f, -3.0f};
+constexpr std::uint32_t kSweepSettleMs = 500;
+constexpr std::uint32_t kSweepMeasureMs = 1000;
 
 // ---- Protection and timing ----------------------------------------------------------
 constexpr float kTripAmps = 8.0f;
@@ -101,6 +109,7 @@ struct Window {
     std::uint32_t count;
 };
 Window g_window{};
+Window g_sweep{};  // separate sums for the angle-lead sweep
 
 float abs_f(float x) { return x < 0.0f ? -x : x; }
 
@@ -163,14 +172,20 @@ void on_sample(const board::current_sense::PhaseRaw& raw) {
     g_window.ref += g_drive.reference_rpm();
     g_window.est += g_drive.speed_rpm();
     ++g_window.count;
+    g_sweep.id += idq.d;
+    g_sweep.iq += idq.q;
+    g_sweep.vd += vdq.d;
+    g_sweep.vq += vdq.q;
+    g_sweep.est += g_drive.speed_rpm();
+    ++g_sweep.count;
 }
 
-Window take_window() {
+Window take(Window& w) {
     __disable_irq();
-    const Window w = g_window;
-    g_window = Window{};
+    const Window out = w;
+    w = Window{};
     __enable_irq();
-    return w;
+    return out;
 }
 
 void start_drive() {
@@ -257,6 +272,9 @@ int main() {
     float captured_rpm = -1.0f;
     std::uint32_t steady_since = 0;
     float rpm_filtered = 0.0f;  // estimated speed, low-passed per poll
+    int sweep_step = -1;        // -1: not started, kSweepLeads.size(): done
+    std::uint32_t sweep_t0 = 0;
+    bool sweep_measuring = false;
 
     float pot = static_cast<float>(board::current_sense::read_aux(board::current_sense::Aux::Potentiometer));
     float temp = 25.0f;
@@ -300,6 +318,7 @@ int main() {
                         attempts = 1;
                         captured_if = false;
                         captured_rpm = -1.0f;
+                        sweep_step = -1;
                         start_drive();
                         print_message("start, attempt ", "", attempts);
                     }
@@ -344,6 +363,45 @@ int main() {
             print_message("restart, attempt ", "", attempts);
         }
 
+        // Angle-lead sweep.
+        if (s != State::Run && sweep_step >= 0 && sweep_step < static_cast<int>(kSweepLeads.size())) {
+            g_drive.set_angle_lead(kDriveConfig.angle_lead_periods);
+            sweep_step = static_cast<int>(kSweepLeads.size());
+            print_message("LEAD sweep aborted");
+        }
+        if (s == State::Run && sweep_step < 0 && g_drive.reference_rpm() >= kSweepMinRpm &&
+            now - steady_since >= kSteadyMs && abs_f(g_drive.reference_rpm() - rpm_filtered) < kSteadyRpm) {
+            sweep_step = 0;
+            sweep_t0 = now;
+            sweep_measuring = false;
+            g_drive.set_angle_lead(kSweepLeads[0]);
+            print_message("LEAD c Vd Vq Id Iq rpm  (c in PWM periods)");
+        }
+        if (s == State::Run && sweep_step >= 0 && sweep_step < static_cast<int>(kSweepLeads.size())) {
+            if (!sweep_measuring && now - sweep_t0 >= kSweepSettleMs) {
+                take(g_sweep);
+                sweep_measuring = true;
+            } else if (sweep_measuring && now - sweep_t0 >= kSweepSettleMs + kSweepMeasureMs) {
+                const Window w = take(g_sweep);
+                const float n = w.count > 0 ? static_cast<float>(w.count) : 1.0f;
+                char buf[96];
+                mc::TextBuffer t{buf, sizeof buf};
+                t.str("LEAD ").fixed(kSweepLeads[sweep_step], 1).str(" ").fixed(w.vd / n, 3);
+                t.str(" ").fixed(w.vq / n, 3).str(" ").fixed(w.id / n, 3).str(" ").fixed(w.iq / n, 3);
+                t.str(" ").fixed(w.est / n, 0);
+                print_line(t);
+                ++sweep_step;
+                sweep_t0 = now;
+                sweep_measuring = false;
+                if (sweep_step < static_cast<int>(kSweepLeads.size())) {
+                    g_drive.set_angle_lead(kSweepLeads[sweep_step]);
+                } else {
+                    g_drive.set_angle_lead(kDriveConfig.angle_lead_periods);
+                    print_message("LEAD sweep done");
+                }
+            }
+        }
+
         // Waveform capture.
         if (!g_wave.armed() && !g_wave.full()) {
             const float ref = g_drive.reference_rpm();
@@ -366,7 +424,7 @@ int main() {
 
         if (now - last_report >= kReportPeriodMs) {
             last_report = now;
-            const Window w = take_window();
+            const Window w = take(g_window);
             char buf[200];
             mc::TextBuffer t{buf, sizeof buf};
             t.str(latched && !g_drive.active() ? "TRIP " : state_name(s));
