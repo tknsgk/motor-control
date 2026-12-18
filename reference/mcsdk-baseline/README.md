@@ -34,7 +34,8 @@ tools/flash.sh reference/mcsdk-baseline/sunnysky_test.hex
 ## Run
 
 1. Connect the motor phases to U/V/W and an 8–18 V DC supply (15 V nominal).
-2. Press the user button (PC10, not RESET): open-loop rev-up, then sensorless
+2. Press the user button (PC10, on the ST-LINK daughterboard, the part with
+   the USB connector): open-loop rev-up, then sensorless
    closed loop at 1200 rpm. Press again to stop.
 3. Speed and monitoring are available over the UART (ST-LINK virtual COM port,
    1 843 200 baud) with ST Motor Pilot.

@@ -26,7 +26,9 @@ HAL/LL drivers.
 | W shunt → amp → ADC | PB0 → OPAMP3 (bias PB2) → PB1 | ADC1_IN12 |
 | Bus voltage | PA0 | ADC1_IN1 (divider 0.0963) |
 | Temperature (NTC) | PB14 | ADC1_IN5 |
-| User button | PC10 | active low |
+| User button | PC10 | active low; on the ST-LINK daughterboard, like the potentiometer (UM2516) |
+| Potentiometer | PB12 | on the daughterboard (not used yet) |
+| Red user LED | PC6 | "STATUS" (not used yet) |
 | UART TX / RX | PB3 / PB4 | USART2 (AF7) |
 
 ## Measured on this board
