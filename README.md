@@ -35,7 +35,7 @@ own design, then compared against that baseline on the bench.
 ## Roadmap
 
 1. **PWM + current sensing** — done, verified on hardware with the power stage off and on (`app/bringup_current_sense.cpp`)
-2. Open-loop rotation
+2. **Open-loop rotation** — done: V/f to 600 rpm, smooth, ~2.2 A (`app/bringup_open_loop.cpp`)
 3. Current PI control (FOC)
 4. Sensorless: back-EMF observer + PLL
 5. Speed loop, state machine, protections
@@ -145,6 +145,27 @@ offsets U=2543 V=2521 W=2539 counts (2.049 V)
 A/count=0.02938  press the button to toggle the power stage
 OFF Iu=-0.014 Iv=0.002 Iw=0.015 sum=0.002 peak=0.118 Vbus=15.14 T=30.4
 ```
+
+## Stage 2: open-loop V/f rotation
+
+`app/bringup_open_loop.cpp` with `control/open_loop.hpp`, `control/foc/transforms.hpp`
+and `control/foc/svpwm.hpp`:
+
+1. Button press: align the rotor (voltage vector held on phase a, 0.5 s),
+   ramp the imposed electrical speed to 600 rpm in 3 s, then hold.
+2. Voltage amplitude V = 0.5 V + lambda * omega (lambda from Kv = 400 rpm/V),
+   applied through min-max SVPWM, recomputed every PWM period (16 kHz).
+3. The current is measured (|I| from the Clarke transform) but not regulated.
+
+Result on the bench (15 V, no load):
+
+```
+RAMP  rpm=304 V=0.94 |I|=1.892 Ipk=2.06 Vbus=15.11 T=35.4
+RUN   rpm=600 V=1.37 |I|=2.200 Ipk=2.41 Vbus=15.10 T=35.9
+```
+
+The first attempt used a 1.0 V boost and drew ~4 A: near standstill 1.03 V
+gave 2.5 A, i.e. ~0.4 ohm per phase, so the catalog 0.61 ohm is line-to-line.
 
 ## About MCSDK
 

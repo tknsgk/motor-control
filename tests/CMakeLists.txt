@@ -4,11 +4,15 @@ add_executable(unit_tests
     main.cpp
     test_analog.cpp
     test_offset_calibrator.cpp
-    test_text_format.cpp)
+    test_text_format.cpp
+    test_transforms.cpp
+    test_svpwm.cpp
+    test_open_loop.cpp)
 target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/core
-    ${CMAKE_SOURCE_DIR}/comm)
+    ${CMAKE_SOURCE_DIR}/comm
+    ${CMAKE_SOURCE_DIR}/control)
 if(MSVC)
     target_compile_options(unit_tests PRIVATE /W4)
 else()
