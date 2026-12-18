@@ -256,6 +256,23 @@ the EMF is a few tens of mV.
   after 1 s, up to 3 attempts.
 - Protection trips (latched until the button): phase current > 8 A,
   bus voltage outside 8..18.4 V, board temperature > 70 C.
+- Hand-over also requires |EMF| within 30 % of lambda * w. On a stalled
+  rotor, an inductance mismatch leaves w * dL * Id on the q axis, which the
+  observer and PLL otherwise take for a rotating back-EMF.
+
+Checked on hardware:
+
+| Case | Result |
+|---|---|
+| Rotor held by hand during start | `no lock at hand-over` three times, 1 s apart, then latched |
+| Rotor released after the first fault | attempt 2 starts and hands over normally |
+| Temperature limit lowered to 36 C for the test | `TRIP temperature [C] 36.04` at 3000 rpm, latched |
+
+Known issue: once, at 3000 rpm, phase-current readings spiked to 8.6 A
+(overcurrent trip) and kept reading up to 5.5 A for ~0.4 s with the outputs
+already off, while the temperature reading dipped by 3 C. Both point at the
+analog measurement rather than real current. It has not happened again; the
+log now includes the VDDA range (from VREFINT) to catch a reference shift.
 
 The sequence is tested on the host against a simulated motor (electrical
 and mechanical model, one-period voltage delay): `tests/test_sensorless_drive.cpp`.
