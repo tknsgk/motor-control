@@ -26,14 +26,18 @@ weight, shaft diameter, max current/power, recommended propellers.
 
 ## How the firmware parameters relate
 
-| Parameter in `motors/sunnysky.h` | Value | Catalog | Note |
-|---|---|---|---|
-| `MOTOR_RS_OHM` | 0.6 Ω | 0.61 Ω | The catalog value looks line-to-line: in the open-loop run, 1.03 V at near standstill drove 2.5 A, i.e. ~0.4 Ω per phase including wiring and switch resistance (line-to-neutral would be ~0.3 Ω). Measure properly before tuning the current loop. |
-| `MOTOR_LS_H` | 0.3 mH | 296 µH | Matches (same caveat on line-to-line vs phase). |
-| `MOTOR_POLE_PAIRS` | 7 | not listed | 14 magnets (typical 12N14P for this size); confirm by counting magnets or with the speed reading. |
-| `MOTOR_KE_VRMS_PER_KRPM` | 2.1 Vrms/krpm (ph-ph) | from Kv: 1000/400 = 2.5 V peak per krpm, i.e. about 1.77 Vrms/krpm line-to-line | Value in the firmware is ~18 % higher than the Kv estimate; the motor profiler / a back-EMF measurement should settle it. |
-| `BUS_NOMINAL_V` | 15 V | 14.8 V rated | Matches (4S LiPo class). |
+Constants used by the firmware are in `motors/sunnysky_v2806.hpp` (physical
+units). The MCSDK reference configuration is listed in
+[reference/mcsdk-baseline](../reference/mcsdk-baseline/README.md).
 
-The Ke cross-check uses Ke[V peak line-line / (rad/s mech)] = 60 / (2π·Kv),
-the usual hobby-motor definition of Kv; vendors are not always consistent, so
-treat it as an estimate.
+| Constant | Value | Catalog | MCSDK config | Note |
+|---|---|---|---|---|
+| `kRphase` | 0.4 Ω | 0.61 Ω | 0.6 Ω | Catalog value looks line-to-line. 0.4 Ω per phase includes wiring and switches: 1.03 V near standstill drove 2.5 A, and Vd = 0.82 V at Id = 2 A. |
+| `kLphase` | 148 µH | 296 µH | 0.3 mH | Catalog value taken as line-to-line. |
+| `kPolePairs` | 7 | not listed | 7 | 14 magnets; the estimated speed matches the commanded one with 7. |
+| `kLambda` | 1.97e-3 V s/rad | from Kv = 400 | Ke 2.1 Vrms/krpm | From Kv. The observer reads ~2.6 % higher at 600 rpm with Id = 2 A. |
+| `kInertia` | 5.1e-6 kg m² | not listed | – | Identified from a speed step (0.215 A of Iq gave ~890 rad/s²). |
+
+Kv to flux linkage: lambda = 60 / (2π · Kv · √3 · p), with Kv in rpm per volt
+of line-to-line peak; vendors are not always consistent, so treat it as an
+estimate.

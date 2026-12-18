@@ -13,7 +13,6 @@ void init_clock();
 // 1 kHz SysTick; millis() counts from init_systick().
 void init_systick();
 std::uint32_t millis();
-void delay_ms(std::uint32_t ms);
 // Busy wait, roughly calibrated for 170 MHz. Only for short hardware delays.
 void delay_us(std::uint32_t us);
 

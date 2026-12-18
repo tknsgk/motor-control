@@ -26,12 +26,6 @@ public:
         q_.reset(v.q);
     }
 
-    void set_vmax(float vmax) {
-        vmax_ = vmax;
-        d_.set_limits(-vmax, vmax);
-        q_.set_limits(-vmax, vmax);
-    }
-
     Dq update(const Dq& ref, const Dq& meas, float dt) {
         Dq v{d_.update(ref.d - meas.d, dt), q_.update(ref.q - meas.q, dt)};
         // Circle limitation, d first.
@@ -41,8 +35,6 @@ public:
         if (v.q < -vq_room) v.q = -vq_room;
         return v;
     }
-
-    float vmax() const { return vmax_; }
 
 private:
     PiController d_;

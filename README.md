@@ -19,14 +19,13 @@ own design, then compared against that baseline on the bench.
 
 | Path | Contents |
 |---|---|
-| `core/` | Hardware-independent blocks (scaling, calibration, later PI, transforms) |
-| `control/foc/` | Field-oriented control (current loops, SVPWM) |
-| `control/sixstep/` | Six-step drive (planned) |
+| `core/` | Hardware-independent blocks (scaling, calibration, PI, math) |
+| `control/` | Open-loop drive, sensorless sequence; `foc/`: transforms, current loop, SVPWM |
 | `estimation/` | Position / speed estimation (observer + PLL) |
 | `app/` | Applications, state machine, protections |
-| `comm/` | PC communication, log formatting |
+| `comm/` | UART log formatting, waveform capture |
 | `boards/b-g431b-esc1/` | Board support: startup, clocks, PWM, ADC/OPAMP, UART |
-| `motors/` | Motor constants and gains |
+| `motors/` | Motor constants (physical units) |
 | `reference/mcsdk-baseline/` | How the MCSDK reference firmware was configured (image kept locally, not in git) |
 | `third_party/cmsis/` | Arm CMSIS-Core and ST device headers (Apache-2.0) |
 | `tests/` | Host unit tests |

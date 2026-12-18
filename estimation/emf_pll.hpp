@@ -37,20 +37,17 @@ public:
         }
         speed_ += g_.ki * err * dt;
         angle_ = wrap_angle(angle_ + (speed_ + g_.kp * err) * dt);
-        error_ = err;
     }
 
     // Angle predicted for the next sample.
     float angle() const { return angle_; }
     float speed() const { return speed_; }
-    float error() const { return error_; }
 
 private:
     PllGains g_;
     float e_min_;
     float angle_ = 0.0f;
     float speed_ = 0.0f;
-    float error_ = 0.0f;
 };
 
 }  // namespace mc

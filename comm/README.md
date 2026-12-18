@@ -1,3 +1,3 @@
 # comm
 
-Communication with the PC. Currently only text formatting for the UART log (`text_format.hpp`); a command protocol is planned.
+Output to the PC over the UART: text formatting for the log (`text_format.hpp`) and phase-current waveform capture (`wave_capture.hpp`).

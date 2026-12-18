@@ -58,4 +58,5 @@ tools/flash.sh reference/mcsdk-baseline/local/sunnysky_test.hex
 | Rev-up | 5 steps of 1 s at 2 A: 0 → 300 → 600 → 900 → 1200 rpm |
 | Over / under voltage | 18.4 V / 8.0 V |
 
-The same values are in [`motors/sunnysky.h`](../../motors/sunnysky.h).
+The firmware in this repository uses its own constants in physical units:
+[`motors/sunnysky_v2806.hpp`](../../motors/sunnysky_v2806.hpp).

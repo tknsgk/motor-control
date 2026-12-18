@@ -33,7 +33,6 @@ public:
     }
 
     float integral() const { return integral_; }
-    const PiGains& gains() const { return g_; }
 
 private:
     PiGains g_;

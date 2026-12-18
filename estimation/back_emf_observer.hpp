@@ -34,7 +34,6 @@ public:
 
     // e = lambda * w * (-sin theta, cos theta)
     const AlphaBeta& emf() const { return e_; }
-    const AlphaBeta& current() const { return i_; }
 
 private:
     float r_;

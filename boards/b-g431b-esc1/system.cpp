@@ -53,12 +53,6 @@ void init_systick() {
 
 std::uint32_t millis() { return g_millis; }
 
-void delay_ms(std::uint32_t ms) {
-    const std::uint32_t start = g_millis;
-    while (g_millis - start < ms) {
-    }
-}
-
 void delay_us(std::uint32_t us) {
     // ~4 cycles per iteration at 170 MHz -> ~42 iterations per microsecond.
     for (volatile std::uint32_t i = 0; i < us * 42u; i = i + 1) {

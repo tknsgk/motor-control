@@ -165,9 +165,6 @@ public:
         return (state_ == State::Run || state_ == State::Stopping) ? ref_rpm_
                                                                     : erad_s_to_rpm(ol_.speed_erad_s(), c_.pole_pairs);
     }
-    // I/f angle minus estimated angle, before the hand-over.
-    float angle_error() const { return dtheta_; }
-    const AlphaBeta& emf() const { return observer_.emf(); }
     float handover_angle_error() const { return handover_dtheta_; }
 
 private:
