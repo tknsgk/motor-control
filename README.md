@@ -36,7 +36,7 @@ own design, then compared against that baseline on the bench.
 
 1. **PWM + current sensing** — done, verified on hardware with the power stage off and on (`app/bringup_current_sense.cpp`)
 2. **Open-loop rotation** — done: V/f to 600 rpm, smooth, ~2.2 A (`app/bringup_open_loop.cpp`)
-3. Current PI control (FOC)
+3. **Current PI control** — done: dq PI loop, Id = 1 A with imposed angle (I/f) to 600 rpm, ~1.1 A (`app/bringup_current_loop.cpp`)
 4. Sensorless: back-EMF observer + PLL
 5. Speed loop, state machine, protections
 
@@ -166,6 +166,32 @@ RUN   rpm=600 V=1.37 |I|=2.200 Ipk=2.41 Vbus=15.10 T=35.9
 
 The first attempt used a 1.0 V boost and drew ~4 A: near standstill 1.03 V
 gave 2.5 A, i.e. ~0.4 ohm per phase, so the catalog 0.61 ohm is line-to-line.
+
+## dq current loop (I/f)
+
+`app/bringup_current_loop.cpp` with `core/pi_controller.hpp` and
+`control/foc/current_controller.hpp`:
+
+1. Same align / ramp / run sequence as the open-loop drive, but the angle
+   only defines the dq frame: Id is regulated to 1.0 A, Iq to 0.
+2. PI gains by pole-zero cancellation with a 500 Hz bandwidth:
+   Kp = L * wc = 0.465 V/A, Ki = R * wc = 1257 V/(A s) (R = 0.4 ohm, L = 148 uH).
+   Anti-windup by conditional integration; the voltage vector is limited to
+   a circle of 4 V with d priority.
+3. The first 10 ms of the Id step (0 -> 1 A) are captured at 16 kHz and
+   printed as `STEP n t_us id iq vd` lines.
+
+Result on the bench (15 V, no load):
+
+```
+STEP 3 187 0.676 -0.051 0.357
+STEP 16 1000 0.940 -0.034 0.387
+STEP 24 1500 0.989 -0.017 0.398
+RUN   rpm=600 Id=1.000 Iq=0.000 Vd=0.49 Vq=0.98 Ipk=1.12 Vbus=15.13 T=31.8
+```
+
+No overshoot; ~90 % in 1 ms. Supply draw at 600 rpm is 15 V / 0.075 A,
+versus 0.21 A for the V/f drive.
 
 ## About MCSDK
 
