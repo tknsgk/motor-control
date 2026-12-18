@@ -1,8 +1,4 @@
-// Averages N samples per channel to find the zero-current ADC offset.
-//
-// Run it while no current flows (power stage off, PWM timer still triggering
-// the ADC). Reference: MCSDK R3_2_HFCurrentsCalibration*, which averages
-// samples the same way during the "offset calibration" state.
+// Zero-current ADC offset: mean of N samples per channel.
 #pragma once
 
 #include <array>

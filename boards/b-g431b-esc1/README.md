@@ -41,7 +41,7 @@ HAL/LL drivers.
   temperature rose from 31.4 °C to 35.4 °C in 30 s (switching and gate-driver
   losses with no load current) and falls again once off.
 - The zero-current offsets drift by about 1 count (~0.03 A) as the board warms
-  up. Re-calibrating while stopped is worth adding in later stages.
+  up. Re-calibrating while stopped is worth adding later.
 
 ## Notes learned the hard way
 

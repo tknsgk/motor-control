@@ -1,10 +1,5 @@
-// Three-phase complementary PWM on TIM1.
-//
-// Center-aligned at board::kPwmHz with hardware dead time. TIM1 also triggers
-// the current-sense ADC conversions through channel 4 (see current_sense.cpp),
-// so the timer keeps running even while the outputs are disabled.
-//
-// Reference: MCSDK r3_2_g4xx_pwm_curr_fdbk.c and the generated MX_TIM1_Init().
+// TIM1 center-aligned complementary PWM, also used as the ADC trigger.
+// Reference: MCSDK r3_2_g4xx_pwm_curr_fdbk.c
 #pragma once
 
 #include <cstdint>

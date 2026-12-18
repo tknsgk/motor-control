@@ -1,7 +1,4 @@
-// B-G431B-ESC1 board description: clocks, pin map and analog front-end constants.
-//
-// Values come from the working MCSDK baseline (reference/mcsdk-baseline) and
-// the B-G431B-ESC1 schematic as captured in the MC Workbench project.
+// B-G431B-ESC1: clocks, pins and analog front-end constants.
 #pragma once
 
 #include <cstdint>
@@ -17,8 +14,7 @@ inline constexpr std::uint32_t kSysClkHz = 170'000'000;
 inline constexpr std::uint32_t kPwmHz = 16'000;
 // Center-aligned: one PWM period = 2 * ARR timer ticks.
 inline constexpr std::uint16_t kPwmArr = kSysClkHz / (2 * kPwmHz);  // 5312
-// Dead time in timer ticks (5.88 ns each). 63 ticks = 370 ns, same as the
-// MCSDK baseline; the gate driver adds its own ~800 ns hardware dead time.
+// 63 ticks = 370 ns, as MCSDK; the gate driver adds ~800 ns of its own.
 inline constexpr std::uint8_t kDeadTimeTicks = 63;
 
 // Phase outputs (all active high, idle low):

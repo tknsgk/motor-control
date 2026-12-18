@@ -1,4 +1,4 @@
-// Clock tree, millisecond tick and GPIO helpers.
+// Clock, SysTick and GPIO helpers.
 #pragma once
 
 #include <cstdint>

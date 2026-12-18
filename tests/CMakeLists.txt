@@ -7,7 +7,9 @@ add_executable(unit_tests
     test_text_format.cpp
     test_transforms.cpp
     test_svpwm.cpp
-    test_open_loop.cpp)
+    test_open_loop.cpp
+    test_pi_controller.cpp
+    test_current_controller.cpp)
 target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/core

@@ -34,8 +34,7 @@ void init_clock() {
     while (!(RCC->CR & RCC_CR_PLLRDY)) {
     }
 
-    // Reference manual: when jumping above 80 MHz, run AHB at SYSCLK/2 for at
-    // least 1 us after the switch, then go to full speed.
+    // RM0440: AHB at /2 for 1 us when switching above 80 MHz.
     RCC->CFGR = (RCC->CFGR & ~(RCC_CFGR_HPRE | RCC_CFGR_SW)) | RCC_CFGR_HPRE_DIV2 | RCC_CFGR_SW_PLL;
     while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {
     }
@@ -95,5 +94,5 @@ void set_alternate(GPIO_TypeDef* port, unsigned pin, unsigned af) {
 
 }  // namespace board
 
-// CMSIS declares this in system_stm32g4xx.h; we own the definition.
+// Declared in system_stm32g4xx.h.
 std::uint32_t SystemCoreClock = board::kHseHz;

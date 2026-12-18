@@ -1,4 +1,4 @@
-// Small math helpers shared by the control code.
+// Math helpers.
 #pragma once
 
 namespace mc {
@@ -21,8 +21,7 @@ constexpr float min3(float a, float b, float c) {
     return m < c ? m : c;
 }
 
-// Wrap an angle into [0, 2*pi). Assumes |a| is within a few turns, which holds
-// when an integrator adds a small step every control period.
+// Wrap into [0, 2*pi). Meant for small steps, not arbitrary angles.
 constexpr float wrap_angle(float a) {
     while (a >= kTwoPi) a -= kTwoPi;
     while (a < 0.0f) a += kTwoPi;

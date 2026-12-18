@@ -1,4 +1,4 @@
-// USART2 on the ST-LINK virtual COM port (PB3 TX, PB4 RX), 8N1, blocking TX.
+// USART2 on the ST-LINK virtual COM port, blocking TX.
 #pragma once
 
 #include <cstddef>

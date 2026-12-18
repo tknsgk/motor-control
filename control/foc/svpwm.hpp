@@ -1,11 +1,5 @@
-// Space-vector PWM: voltage vector -> three duty cycles.
-//
-// Implemented with min-max zero-sequence injection: compute the three phase
-// voltages, then shift all of them by -(max + min) / 2 so the pattern is
-// centered in the available bus range. This gives exactly the same duties as
-// the classic sector-based SVPWM (MCSDK pwm_curr_fdbk.c, PWMC_SetPhaseVoltage)
-// and reaches a phase amplitude of Vbus / sqrt(3), 15 % more than plain
-// sinusoidal PWM (Vbus / 2).
+// SVPWM via min-max zero-sequence injection. Max amplitude Vbus/sqrt(3).
+// Reference: MCSDK PWMC_SetPhaseVoltage
 #pragma once
 
 #include "math.hpp"
@@ -22,9 +16,7 @@ struct Duty {
 // Largest phase-voltage amplitude (peak, line-to-neutral) without clipping.
 constexpr float svpwm_max_amplitude(float vbus) { return vbus * kInvSqrt3; }
 
-// v: voltage vector in volts (alpha-beta, peak phase voltage). vbus in volts.
-// Duties are clamped to [0, 1]; a vector longer than svpwm_max_amplitude()
-// gets distorted, so callers should limit the amplitude first.
+// v [V phase peak], duties clamped to 0..1 (limit |v| first to avoid distortion).
 constexpr Duty svpwm(const AlphaBeta& v, float vbus) {
     const Abc p = inverse_clarke(v);
     const float offset = -0.5f * (max3(p.a, p.b, p.c) + min3(p.a, p.b, p.c));

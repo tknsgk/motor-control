@@ -71,3 +71,4 @@ endfunction()
 
 add_firmware(bringup_current_sense app/bringup_current_sense.cpp)
 add_firmware(bringup_open_loop app/bringup_open_loop.cpp)
+add_firmware(bringup_current_loop app/bringup_current_loop.cpp)

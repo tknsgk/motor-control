@@ -1,9 +1,4 @@
-// Tiny self-contained test harness (no external dependencies).
-//
-//   TEST_CASE(name) { CHECK(cond); CHECK_NEAR(a, b, tol); CHECK_STR(a, b); }
-//
-// Each test file is linked with tests/main.cpp, which runs every registered
-// case and returns non-zero if any check failed.
+// Minimal test harness: TEST_CASE, CHECK, CHECK_NEAR, CHECK_STR.
 #pragma once
 
 #include <cmath>

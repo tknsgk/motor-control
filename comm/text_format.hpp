@@ -1,6 +1,4 @@
-// Minimal number formatting for log output, without printf.
-//
-// Writes into a caller-provided buffer; hardware independent and unit-tested.
+// printf-free number formatting into a buffer.
 #pragma once
 
 #include <cstddef>

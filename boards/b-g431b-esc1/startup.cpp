@@ -1,7 +1,4 @@
-// Reset handler and interrupt vector table for STM32G431.
-//
-// Written in C++ instead of the usual assembly startup file: copy .data,
-// zero .bss, enable the FPU, run static constructors, then call main().
+// Vector table and reset handler (C++ instead of assembly).
 
 #include <cstdint>
 

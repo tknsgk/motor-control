@@ -1,10 +1,5 @@
-/* SunnySky motor parameters and controller gains.
- *
- * Values copied from the working MCSDK baseline (reference/mcsdk-baseline,
- * built from MC Workbench project sunnysky_test, 2026-12-15).
- * Gains are in MCSDK's fixed-point units for now; convert to physical
- * units when the own controller in control/foc is written.
- */
+/* SunnySky V2806-KV400 parameters of the MCSDK baseline firmware.
+ * Gains are in MCSDK fixed-point units. */
 #ifndef MOTORS_SUNNYSKY_H
 #define MOTORS_SUNNYSKY_H
 

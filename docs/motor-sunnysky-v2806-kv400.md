@@ -28,7 +28,7 @@ weight, shaft diameter, max current/power, recommended propellers.
 
 | Parameter in `motors/sunnysky.h` | Value | Catalog | Note |
 |---|---|---|---|
-| `MOTOR_RS_OHM` | 0.6 Ω | 0.61 Ω | The catalog value looks line-to-line: in stage 2, 1.03 V at near standstill drove 2.5 A, i.e. ~0.4 Ω per phase including wiring and switch resistance (line-to-neutral would be ~0.3 Ω). Measure properly before tuning the current loop. |
+| `MOTOR_RS_OHM` | 0.6 Ω | 0.61 Ω | The catalog value looks line-to-line: in the open-loop run, 1.03 V at near standstill drove 2.5 A, i.e. ~0.4 Ω per phase including wiring and switch resistance (line-to-neutral would be ~0.3 Ω). Measure properly before tuning the current loop. |
 | `MOTOR_LS_H` | 0.3 mH | 296 µH | Matches (same caveat on line-to-line vs phase). |
 | `MOTOR_POLE_PAIRS` | 7 | not listed | 14 magnets (typical 12N14P for this size); confirm by counting magnets or with the speed reading. |
 | `MOTOR_KE_VRMS_PER_KRPM` | 2.1 Vrms/krpm (ph-ph) | from Kv: 1000/400 = 2.5 V peak per krpm, i.e. about 1.77 Vrms/krpm line-to-line | Value in the firmware is ~18 % higher than the Kv estimate; the motor profiler / a back-EMF measurement should settle it. |

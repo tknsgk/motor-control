@@ -2,8 +2,7 @@
 
 #include "check.hpp"
 
-// B-G431B-ESC1 front-end values (kept literal here so the test does not
-// depend on board headers).
+// B-G431B-ESC1 values, literal so tests don't need board headers.
 constexpr float kVref = 3.3f;
 constexpr int kFullScale = 4096;
 
@@ -33,7 +32,7 @@ TEST_CASE(scales_are_constexpr) {
 
 TEST_CASE(bus_voltage_divider) {
     constexpr mc::DividerVoltageScale bus{kVref, kFullScale, 0.09625565f};
-    // Measured on the bench: ~15.1 V reads as ~1804 counts.
+    // ~15.1 V reads as ~1804 counts.
     CHECK_NEAR(bus.to_volts(1804), 15.10, 0.01);
     CHECK_NEAR(bus.to_volts(0), 0.0, 1e-9);
 }

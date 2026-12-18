@@ -1,20 +1,4 @@
-// Stage 1 bring-up: PWM + phase-current sensing.
-//
-// What it does:
-//   1. Starts TIM1 PWM at 16 kHz with the power stage OFF. The timer still
-//      triggers the ADC every period.
-//   2. Calibrates the zero-current offset of the three phase channels.
-//   3. Prints phase currents, bus voltage and temperature over the ST-LINK
-//      virtual COM port (115200 8N1) every 200 ms.
-//   4. The user button (PC10) toggles the power stage ON/OFF. ON means all three
-//      phases switch at a fixed 50 % duty: zero voltage across the motor, so no
-//      rotation and (ideally) no current. This checks gate driving and
-//      sampling with the power stage active.
-//   5. Software overcurrent trip: any phase above kTripAmps switches the power
-//      stage OFF and latches a fault. A button press clears it.
-//
-// No hardware overcurrent protection (comparator -> TIM1 break) yet; keep the
-// duty at 50 % in this stage.
+// PWM + current sensing. Button toggles 50 % duty on all phases.
 
 #include <array>
 #include <cstdint>
@@ -161,7 +145,7 @@ int main() {
     board::gpio::set_input(GPIOC, 10);  // user button
     board::uart::init();
 
-    board::uart::write("\r\nmotor-control stage 1: PWM + current sense\r\n");
+    board::uart::write("\r\nmotor-control: PWM + current sense\r\n");
 
     board::pwm::init();  // outputs stay off
     board::current_sense::init(on_sample);

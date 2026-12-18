@@ -1,18 +1,5 @@
-// Open-loop V/f drive: the controller imposes the electrical angle and a
-// voltage amplitude, and the rotor is dragged along by the rotating field.
-//
-// Sequence:
-//   Align : angle fixed at 0, voltage ramps up to align_volts so the rotor
-//           settles on phase a without a jerk.
-//   Ramp  : electrical speed rises linearly to target speed.
-//   Run   : constant speed.
-// Voltage during Ramp/Run: V = boost_volts + volts_per_erad_s * speed, i.e.
-// an IR drop term plus the expected back-EMF.
-//
-// No current feedback: the current is whatever the voltage produces. That is
-// fine for a light load at low speed and is exactly what MCSDK's rev-up does
-// before it switches to the observer (revup_ctrl.c, virtual_speed_sensor.c),
-// except that MCSDK already regulates the current there.
+// Open-loop drive with an imposed angle: align -> ramp -> run.
+// Reference: MCSDK revup_ctrl.c, virtual_speed_sensor.c
 #pragma once
 
 #include <cmath>
@@ -78,8 +65,7 @@ public:
         volts_ = clamp(p_.boost_volts + p_.volts_per_erad_s * speed_, 0.0f, p_.max_volts);
     }
 
-    // Voltage vector to apply, aligned with the imposed angle (pure d-axis
-    // of the imposed frame).
+    // Voltage vector along the imposed angle.
     AlphaBeta voltage() const { return {volts_ * std::cos(angle_), volts_ * std::sin(angle_)}; }
 
     Phase phase() const { return phase_; }

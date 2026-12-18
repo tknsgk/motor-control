@@ -79,7 +79,7 @@ Connect the board by USB. It appears as a USB drive named `DIS_G431CB` and a
 virtual COM port.
 
 ```powershell
-# Windows: OpenOCD, program + verify + reset (default image: stage 1 bring-up)
+# Windows: OpenOCD, program + verify + reset (default image: bringup_current_sense)
 powershell -ExecutionPolicy Bypass -File tools\flash.ps1
 # Windows: drag & drop instead
 powershell -ExecutionPolicy Bypass -File tools\flash.ps1 -Image build\release\bringup_current_sense.bin
@@ -125,7 +125,7 @@ Status: the firmware build, flashing and tests are verified on Windows 11.
 The Linux scripts are written for the standard Debian/Ubuntu packages but
 have not been run yet.
 
-## Stage 1: PWM + current sensing
+## PWM + current sensing
 
 `app/bringup_current_sense.cpp`:
 
@@ -140,13 +140,13 @@ have not been run yet.
 Example output:
 
 ```
-motor-control stage 1: PWM + current sense
+motor-control: PWM + current sense
 offsets U=2543 V=2521 W=2539 counts (2.049 V)
 A/count=0.02938  press the button to toggle the power stage
 OFF Iu=-0.014 Iv=0.002 Iw=0.015 sum=0.002 peak=0.118 Vbus=15.14 T=30.4
 ```
 
-## Stage 2: open-loop V/f rotation
+## Open-loop V/f rotation
 
 `app/bringup_open_loop.cpp` with `control/open_loop.hpp`, `control/foc/transforms.hpp`
 and `control/foc/svpwm.hpp`:

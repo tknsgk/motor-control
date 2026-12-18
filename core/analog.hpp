@@ -1,7 +1,4 @@
-// Conversions from raw ADC counts to physical units.
-//
-// Hardware independent: the board passes its constants in, so this header can
-// be unit-tested on a PC.
+// ADC counts -> amps, volts, degC.
 #pragma once
 
 #include <cstdint>
@@ -11,11 +8,7 @@ namespace mc {
 // Volts per ADC count.
 constexpr float volts_per_count(float vref, int full_scale) { return vref / static_cast<float>(full_scale); }
 
-// Low-side shunt current sensing with a bias offset.
-//
-// The amplifier output falls when current flows into the motor phase, so the
-// current is (offset - raw) * scale. Same sign convention as MCSDK
-// (r3_2_g4xx_pwm_curr_fdbk.c): positive = current flowing into the motor.
+// Shunt current: (offset - raw) * scale, positive into the motor (as MCSDK).
 class ShuntCurrentScale {
 public:
     constexpr ShuntCurrentScale(float vref, int full_scale, float shunt_ohm, float gain)

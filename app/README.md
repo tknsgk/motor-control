@@ -4,5 +4,6 @@ Applications and the control state machine (stop / start / run / fault), start-u
 
 | File | Purpose |
 |---|---|
-| `bringup_current_sense.cpp` | Stage 1: PWM + phase-current sensing bring-up |
-| `bringup_open_loop.cpp` | Stage 2: open-loop V/f rotation |
+| `bringup_current_sense.cpp` | PWM + phase-current sensing |
+| `bringup_open_loop.cpp` | Open-loop V/f rotation |
+| `bringup_current_loop.cpp` | dq current PI loop with imposed angle (I/f) |

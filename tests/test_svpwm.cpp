@@ -18,8 +18,7 @@ TEST_CASE(svpwm_zero_vector_is_50_percent) {
 }
 
 TEST_CASE(svpwm_reproduces_line_voltages) {
-    // The line-to-line voltages must match those of the requested vector,
-    // whatever zero-sequence offset was injected.
+    // Line-to-line voltages must match, whatever offset was injected.
     const float vbus = 15.0f;
     for (float t = 0.0f; t < mc::kTwoPi; t += 0.2f) {
         const mc::AlphaBeta v{4.0f * std::cos(t), 4.0f * std::sin(t)};

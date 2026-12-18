@@ -10,8 +10,7 @@ namespace {
 
 SampleCallback g_on_sample = nullptr;
 
-// OPAMP CSR: PGA mode (VM_SEL = 10), gain 16 with VINM0 as bias
-// (PGA_GAIN = 0b01011), non-inverting input VINP0 (VP_SEL = 00).
+// OPAMP: PGA mode, gain 16, VINM0 as bias, input VINP0.
 constexpr std::uint32_t kOpampPgaVm = 0b10u << OPAMP_CSR_VMSEL_Pos;
 constexpr std::uint32_t kOpampGain16Bias = 0b01011u << OPAMP_CSR_PGGAIN_Pos;
 
@@ -19,8 +18,7 @@ constexpr std::uint32_t kOpampGain16Bias = 0b01011u << OPAMP_CSR_PGGAIN_Pos;
 constexpr std::uint32_t kSmp6_5 = 0b001;    // 6.5 cycles, phase currents
 constexpr std::uint32_t kSmp47_5 = 0b100;   // 47.5 cycles, slow aux signals
 
-// Injected trigger: TIM1_TRGO, which pwm.cpp maps to OC4REF. (JEXTSEL = 1,
-// "TIM1_CC4", did not trigger any conversion on this setup.)
+// Injected trigger: TIM1_TRGO (= OC4REF).
 constexpr std::uint32_t kJextselTim1Trgo = 0;
 constexpr std::uint32_t kJextenRising = 1;
 

@@ -9,9 +9,7 @@ namespace {
 constexpr std::uint32_t kOcModePwm1 = 6;  // active while CNT < CCR
 constexpr std::uint32_t kOcModePwm2 = 7;  // active while CNT >= CCR
 
-// ADC trigger lead before the counter peak: 85 ticks = 0.5 us.
-// OC4REF is then high for 2 * 85 ticks = 1 us around the peak, comfortably
-// wider than one ADC clock (42.5 MHz) so the trigger edge is never missed.
+// ADC trigger 0.5 us before the peak; a shorter pulse is missed by the ADC.
 constexpr std::uint16_t kAdcTriggerLeadTicks = 85;
 }  // namespace
 
@@ -20,8 +18,7 @@ void init() {
     (void)RCC->APB2ENR;
     DBGMCU->APB2FZ |= DBGMCU_APB2FZ_DBG_TIM1_STOP;  // freeze PWM when halted in a debugger
 
-    // Pins. Outputs are only driven once MOE is set; until then the timer
-    // holds them at the idle level (low) because OSSI = 1.
+    // Held low (OSSI) until MOE is set.
     gpio::set_alternate(GPIOA, 8, 6);    // UH  TIM1_CH1
     gpio::set_alternate(GPIOC, 13, 4);   // UL  TIM1_CH1N
     gpio::set_alternate(GPIOA, 9, 6);    // VH  TIM1_CH2
@@ -34,9 +31,7 @@ void init() {
     TIM1->ARR = kPwmArr;
     TIM1->RCR = 1;  // update event once per PWM period
 
-    // CH1..3: PWM mode 1, high side on while CNT < CCR.
-    // CH4: PWM mode 2, rises just before the counter peak, where all low-side
-    // switches are on and the shunt currents can be sampled.
+    // CH1..3: high side on while CNT < CCR. CH4: rises before the peak (low sides on).
     TIM1->CCMR1 = (kOcModePwm1 << TIM_CCMR1_OC1M_Pos) | TIM_CCMR1_OC1PE |
                   (kOcModePwm1 << TIM_CCMR1_OC2M_Pos) | TIM_CCMR1_OC2PE;
     TIM1->CCMR2 = (kOcModePwm1 << TIM_CCMR2_OC3M_Pos) | TIM_CCMR2_OC3PE |
@@ -53,8 +48,7 @@ void init() {
     TIM1->BDTR = (static_cast<std::uint32_t>(kDeadTimeTicks) << TIM_BDTR_DTG_Pos) | TIM_BDTR_OSSR |
                  TIM_BDTR_OSSI;
 
-    // Idle states low for all outputs (OISx = 0). TRGO = OC4REF: this is the
-    // ADC trigger (TIM1_TRGO), the same routing MCSDK uses.
+    // TRGO = OC4REF: the ADC trigger, as in MCSDK.
     constexpr std::uint32_t kMmsOc4Ref = 0b111;
     TIM1->CR2 = (kMmsOc4Ref << TIM_CR2_MMS_Pos);
     TIM1->EGR = TIM_EGR_UG;  // load preload registers

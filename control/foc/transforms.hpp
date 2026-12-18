@@ -1,12 +1,4 @@
-// Reference-frame transforms for three-phase quantities.
-//
-//   abc  : phase quantities (a, b, c)
-//   ab   : stationary two-axis frame (alpha, beta), alpha aligned with phase a
-//   dq   : rotating frame aligned with the rotor flux at electrical angle theta
-//
-// Amplitude-invariant convention (factor 2/3): a sinusoid of peak X in abc
-// gives a vector of length X in alpha-beta and dq. MCSDK uses the same scaling
-// (mc_math.c, MCM_Clarke / MCM_Park / MCM_Rev_Park).
+// Clarke / Park transforms, amplitude-invariant (as MCSDK mc_math.c).
 #pragma once
 
 #include "math.hpp"

@@ -2,7 +2,7 @@
 
 Known-good firmware generated with ST Motor Control SDK 6.4.2 (MC Workbench)
 for the B-G431B-ESC1 driving the SunnySky motor (sensorless FOC, STO + PLL).
-It is the reference every stage of the own implementation is compared against.
+Everything written here is compared against it.
 
 Only the binary images are kept here. The MCSDK sources are © STMicroelectronics
 (license SLA0044) and are not part of this repository.
