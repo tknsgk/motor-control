@@ -1,0 +1,13 @@
+﻿# build outputs
+build/
+Debug/
+Release/
+*.o
+*.d
+*.map
+*.su
+# keep baseline images
+!reference/mcsdk-baseline/*.elf
+# editor
+.vscode/
+
