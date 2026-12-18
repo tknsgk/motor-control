@@ -1,3 +1,8 @@
 # estimation
 
-Rotor position and speed estimation. First target: back-EMF observer + PLL for sensorless operation. Hall sensor / encoder later.
+Rotor angle and speed estimation.
+
+| File | Purpose |
+|---|---|
+| `back_emf_observer.hpp` | Luenberger back-EMF observer in alpha-beta |
+| `emf_pll.hpp` | PLL: angle and speed from the estimated back-EMF |

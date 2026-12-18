@@ -37,7 +37,7 @@ own design, then compared against that baseline on the bench.
 1. **PWM + current sensing** — done, verified on hardware with the power stage off and on (`app/bringup_current_sense.cpp`)
 2. **Open-loop rotation** — done: V/f to 600 rpm, smooth, ~2.2 A (`app/bringup_open_loop.cpp`)
 3. **Current PI control** — done: dq PI loop, Id = 2 A with imposed angle (I/f) to 600 rpm (`app/bringup_current_loop.cpp`)
-4. Sensorless: back-EMF observer + PLL
+4. **Sensorless** — done: back-EMF observer + PLL, hand-over from I/f at 600 rpm, speed PI to 1200 rpm (`app/bringup_sensorless.cpp`)
 5. Speed loop, state machine, protections
 
 ## Getting started
@@ -196,6 +196,37 @@ No overshoot; ~90 % in 1 ms. Supply draw at 600 rpm: 0.183 A at 2 A,
 briefly at the start of the ramp (cogging against the current "spring",
 no damping); 2 A reduces it slightly compared to 1 A. The MCSDK
 baseline (2 A, 0 -> 300 rpm in 1 s) shows the same oscillation.
+
+## Sensorless FOC
+
+`app/bringup_sensorless.cpp` with `estimation/back_emf_observer.hpp` and
+`estimation/emf_pll.hpp`:
+
+1. Back-EMF observer in alpha-beta (model L di/dt = v - R i - e, de/dt = J w e),
+   both error poles at 2*pi*400 rad/s. The voltage input is the command that
+   acts until the next sample (PWM preload).
+2. PLL on the estimated EMF (critically damped, wn = 2*pi*40 rad/s) gives the
+   angle and speed. Below 0.05 V of EMF it coasts.
+3. Start as in the I/f drive. Once the estimate matches the I/f angle within
+   5 deg and the speed within 5 % for 0.2 s, control switches to the estimated
+   angle. The current-loop integrators and the speed PI are preset so that the
+   current and voltage vectors do not change at the switch.
+4. Id fades to 0 in 0.5 s; a speed PI sets Iq (limit 2 A) and the speed
+   reference ramps 600 -> 1200 rpm in 2 s.
+5. Trips: estimated speed < 300 rpm (estimate lost) or > 2000 rpm.
+
+Result on the bench (15 V, no load):
+
+```
+RUN   ref=600 Id=2.000 Iq=0.000 Vd=0.82 Vq=1.01 est_rpm=600 dth=-0.3 ...
+hand-over to sensorless, dth=-1.6 deg
+SLESS ref=1200 Id=0.000 Iq=0.096 Vd=0.10 Vq=1.95 est_rpm=1200 ... Ipk=0.24
+```
+
+No visible jerk at the hand-over; smooth at 1200 rpm with 0.1 A of Iq.
+The speed dips to ~550 rpm right after the hand-over and lags the ramp by
+~30 rpm (speed PI tuning). The estimate is usable from ~300 rpm; below that
+the EMF is a few tens of mV.
 
 ## About MCSDK
 
