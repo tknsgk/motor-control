@@ -20,6 +20,12 @@ public:
         q_.reset();
     }
 
+    // Start both integrators at v (bumpless hand-over).
+    void preset(const Dq& v) {
+        d_.reset(v.d);
+        q_.reset(v.q);
+    }
+
     void set_vmax(float vmax) {
         vmax_ = vmax;
         d_.set_limits(-vmax, vmax);

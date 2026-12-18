@@ -1,5 +1,5 @@
-// I/f drive with a back-EMF observer and PLL running alongside.
-// The estimate is reported but not used for control.
+// Sensorless FOC: I/f start, then hand-over to the back-EMF observer + PLL angle
+// with a speed PI loop (600 -> 1200 rpm).
 
 #include <array>
 #include <cmath>
@@ -45,6 +45,20 @@ constexpr float kObserverWo = mc::kTwoPi * 400.0f;
 constexpr mc::PllGains kPllGains = mc::pll_gains(mc::kTwoPi * 40.0f);
 constexpr float kPllEmin = 0.05f;  // V, ~25 rpm
 
+// ---- Hand-over and speed loop -----------------------------------------------------
+// Hand over once the estimate has matched the I/f angle and speed for kLockS.
+constexpr float kLockAngleRad = 5.0f * mc::kPi / 180.0f;
+constexpr float kLockSpeedTol = 0.05f;   // relative
+constexpr float kLockS = 0.2f;
+constexpr float kIdFadeS = 0.5f;         // Id -> 0 after the hand-over
+constexpr float kSpeedFromRpm = 600.0f;
+constexpr float kSpeedToRpm = 1200.0f;
+constexpr float kSpeedRampS = 2.0f;      // starts after the Id fade
+constexpr mc::PiGains kSpeedGains{1.0e-3f, 1.0e-2f};  // A per erad/s
+constexpr float kIqMax = 2.0f;
+constexpr float kMinClosedRpm = 300.0f;  // below: estimate unreliable -> fault
+constexpr float kMaxRpm = 2000.0f;
+
 constexpr mc::OpenLoopProfile kProfile{
     .align_s = 0.5f,
     .align_volts = 0.0f,      // voltage fields unused: the current loop sets the voltage
@@ -82,6 +96,16 @@ mc::CurrentController g_current{kCurrentGains, kVmax};
 mc::BackEmfObserver g_observer{kRphase, kLphase, kObserverWo};
 mc::EmfPll g_pll{kPllGains, kPllEmin};
 mc::AlphaBeta g_v_acting{0.0f, 0.0f};  // voltage acting until the next sample
+mc::PiController g_speed_pi{kSpeedGains, -kIqMax, kIqMax};
+
+enum class Mode : std::uint8_t { InjectedAngle, Sensorless };
+volatile Mode g_mode = Mode::InjectedAngle;
+std::uint32_t g_lock_ticks = 0;
+float g_closed_since = 0.0f;  // s
+float g_id_handover = 0.0f;
+volatile float g_speed_ref = 0.0f;  // erad/s, sensorless mode
+volatile float g_handover_dtheta = 0.0f;
+volatile bool g_handover_event = false;
 volatile float g_vbus = 15.0f;
 
 // sin/cos of the angle used for the PWM currently being applied.
@@ -148,13 +172,53 @@ void on_sample(const board::current_sense::PhaseRaw& raw) {
 
     g_observer.update(iab, g_v_acting, g_pll.speed(), kDt);
     g_pll.update(g_observer.emf(), kDt);
+    const float w_est = g_pll.speed();
     const float t = static_cast<float>(g_ticks++) * kDt;
-    const float id_ref = t >= kStepAtS ? kIfAmps : kStepFromAmps * mc::clamp(t / kAlignRampS, 0.0f, 1.0f);
-    const mc::Dq vdq = g_current.update({id_ref, 0.0f}, idq, kDt);
 
-    g_drive.step(kDt);
-    g_sin = std::sin(g_drive.angle());
-    g_cos = std::cos(g_drive.angle());
+    mc::Dq vdq;
+    float angle;
+    float dtheta = 0.0f;
+    if (g_mode == Mode::InjectedAngle) {
+        const float id_ref = t >= kStepAtS ? kIfAmps : kStepFromAmps * mc::clamp(t / kAlignRampS, 0.0f, 1.0f);
+        vdq = g_current.update({id_ref, 0.0f}, idq, kDt);
+        g_drive.step(kDt);
+        angle = g_drive.angle();
+
+        dtheta = mc::wrap_angle_signed(angle - g_pll.angle());
+        const float w_if = g_drive.speed_erad_s();
+        const bool locked = g_drive.phase() == mc::OpenLoopDrive::Phase::Run && abs_f(dtheta) < kLockAngleRad &&
+                            abs_f(w_est - w_if) < kLockSpeedTol * w_if;
+        g_lock_ticks = locked ? g_lock_ticks + 1 : 0;
+        if (g_lock_ticks >= static_cast<std::uint32_t>(kLockS / kDt)) {
+            // Same current and voltage vectors, expressed in the estimated frame.
+            const float c = std::cos(dtheta);
+            const float s = std::sin(dtheta);
+            g_id_handover = id_ref * c;
+            g_current.preset({vdq.d * c - vdq.q * s, vdq.d * s + vdq.q * c});
+            g_speed_pi.reset(id_ref * s);
+            g_speed_ref = w_if;
+            g_closed_since = t;
+            g_handover_dtheta = dtheta;
+            g_handover_event = true;
+            g_mode = Mode::Sensorless;
+        }
+    } else {
+        const float tc = t - g_closed_since;
+        const float id_ref = g_id_handover * mc::clamp(1.0f - tc / kIdFadeS, 0.0f, 1.0f);
+        const float ramp = mc::clamp((tc - kIdFadeS) / kSpeedRampS, 0.0f, 1.0f);
+        const float rpm_ref = kSpeedFromRpm + (kSpeedToRpm - kSpeedFromRpm) * ramp;
+        g_speed_ref = mc::rpm_to_erad_s(rpm_ref, kPolePairs);
+        const float iq_ref = g_speed_pi.update(g_speed_ref - w_est, kDt);
+        vdq = g_current.update({id_ref, iq_ref}, idq, kDt);
+        angle = g_pll.angle();
+
+        const float rpm_est = mc::erad_s_to_rpm(w_est, kPolePairs);
+        if (rpm_est < kMinClosedRpm) trip("estimate lost [rpm]", rpm_est);
+        if (rpm_est > kMaxRpm) trip("overspeed [rpm]", rpm_est);
+    }
+
+    g_sin = std::sin(angle);
+    g_cos = std::cos(angle);
     const mc::AlphaBeta vab = mc::inverse_park(vdq, g_sin, g_cos);
     apply_duty(mc::svpwm(vab, g_vbus));
     g_v_acting = vab;  // PWM preload: acts from the next period
@@ -165,7 +229,7 @@ void on_sample(const board::current_sense::PhaseRaw& raw) {
     g_window.vq += vdq.q;
     const mc::AlphaBeta e = g_observer.emf();
     g_window.w_est += g_pll.speed();
-    g_window.dtheta += mc::wrap_angle_signed(g_drive.angle() - g_pll.angle());
+    g_window.dtheta += dtheta;
     g_window.emf += std::sqrt(e.alpha * e.alpha + e.beta * e.beta);
     ++g_window.count;
 }
@@ -184,6 +248,7 @@ const char* state_name() {
         case State::Off: return "OFF  ";
         case State::Fault: return "FAULT";
         case State::Running:
+            if (g_mode == Mode::Sensorless) return "SLESS";
             switch (g_drive.phase()) {
                 case mc::OpenLoopDrive::Phase::Align: return "ALIGN";
                 case mc::OpenLoopDrive::Phase::Ramp: return "RAMP ";
@@ -205,14 +270,15 @@ void report(float temp) {
     char buf[200];
     mc::TextBuffer t{buf, sizeof buf};
     t.str(state_name());
-    t.str(" rpm=").fixed(mc::erad_s_to_rpm(g_drive.speed_erad_s(), kPolePairs), 0);
+    const float w_ref = g_mode == Mode::Sensorless ? g_speed_ref : g_drive.speed_erad_s();
+    t.str(" ref=").fixed(mc::erad_s_to_rpm(w_ref, kPolePairs), 0);
     if (w.count > 0) {
         const float n = static_cast<float>(w.count);
         t.str(" Id=").fixed(w.id / n, 3).str(" Iq=").fixed(w.iq / n, 3);
         t.str(" Vd=").fixed(w.vd / n, 2).str(" Vq=").fixed(w.vq / n, 2);
         t.str(" est_rpm=").fixed(mc::erad_s_to_rpm(w.w_est / n, kPolePairs), 0);
         t.str(" dth=").fixed(w.dtheta / n * 180.0f / mc::kPi, 1);
-        t.str(" E=").fixed(w.emf / n, 3).str("/").fixed(kLambda * g_drive.speed_erad_s(), 3);
+        t.str(" E=").fixed(w.emf / n, 3).str("/").fixed(kLambda * w.w_est / n, 3);
     }
     t.str(" Ipk=").fixed(w.peak, 2).str(" T=").fixed(temp, 1);
     print_line(t);
@@ -226,6 +292,9 @@ void start() {
     g_observer.reset();
     g_pll.reset(0.0f, 0.0f);
     g_v_acting = {0.0f, 0.0f};
+    g_speed_pi.reset();
+    g_mode = Mode::InjectedAngle;
+    g_lock_ticks = 0;
     g_ticks = 0;
     board::pwm::set_duty_ticks(board::kPwmArr / 2, board::kPwmArr / 2, board::kPwmArr / 2);
     g_state = State::Running;
@@ -236,7 +305,7 @@ void handle_button_press() {
     switch (g_state) {
         case State::Off:
             start();
-            board::uart::write("start: align, I/f ramp to 600 rpm, observer running\r\n");
+            board::uart::write("start: align, I/f to 600 rpm, hand-over, speed loop to 1200 rpm\r\n");
             break;
         case State::Running:
             g_state = State::Off;
@@ -260,7 +329,7 @@ int main() {
     board::gpio::enable_clocks();
     board::gpio::set_input(GPIOC, 10);
     board::uart::init();
-    board::uart::write("\r\nmotor-control: I/f + back-EMF observer (estimate only)\r\n");
+    board::uart::write("\r\nmotor-control: sensorless FOC (I/f start, observer + PLL)\r\n");
 
     board::pwm::init();
     board::current_sense::init(on_sample);
@@ -298,6 +367,14 @@ int main() {
             } else {
                 pressed_polls = 0;
             }
+        }
+
+        if (g_handover_event) {
+            g_handover_event = false;
+            char buf[64];
+            mc::TextBuffer t{buf, sizeof buf};
+            t.str("hand-over to sensorless, dth=").fixed(g_handover_dtheta * 180.0f / mc::kPi, 1).str(" deg");
+            print_line(t);
         }
 
         if (g_state == State::Fault && !reported_fault) {
