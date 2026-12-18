@@ -260,6 +260,11 @@ STOP cmd=1043 ref=553 rpm=554 Iq=0.067 Ipk=0.21
 stopped
 ```
 
+## Measurements
+
+Phase-current waveforms for V/f, I/f and sensorless FOC, with how the ESC
+board's shunt/OPAMP/ADC chain samples them: [docs/measurements.md](docs/measurements.md).
+
 ## About MCSDK
 
 The MCSDK sources are © STMicroelectronics (license SLA0044) and are not

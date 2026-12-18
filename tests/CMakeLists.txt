@@ -11,7 +11,8 @@ add_executable(unit_tests
     test_pi_controller.cpp
     test_current_controller.cpp
     test_estimation.cpp
-    test_sensorless_drive.cpp)
+    test_sensorless_drive.cpp
+    test_wave_capture.cpp)
 target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/core

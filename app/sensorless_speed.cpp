@@ -1,6 +1,7 @@
 // Sensorless speed control: button start/stop, potentiometer speed command.
 // Retries the start after a lost estimate; trips on current, bus voltage,
-// temperature and overspeed.
+// temperature and overspeed. Captures phase-current waveforms at the end of
+// the I/f ramp and whenever the speed has been steady at a new command.
 
 #include <array>
 #include <cmath>
@@ -19,6 +20,7 @@
 #include "system.hpp"
 #include "text_format.hpp"
 #include "uart.hpp"
+#include "wave_capture.hpp"
 
 namespace {
 
@@ -61,6 +63,9 @@ constexpr mc::SensorlessConfig kDriveConfig{
 constexpr int kMaxStartAttempts = 3;
 constexpr std::uint32_t kRetryDelayMs = 1000;
 constexpr float kPotFilter = 0.1f;  // per 10 ms poll
+constexpr std::uint32_t kSteadyMs = 1000;     // steady this long before a capture
+constexpr float kSteadyRpm = 5.0f;
+constexpr float kRecaptureRpm = 50.0f;        // new capture once the command moved this far
 
 // ---- Protection and timing ----------------------------------------------------------
 constexpr float kTripAmps = 8.0f;
@@ -84,6 +89,7 @@ mc::OffsetCalibrator<3> g_calibrator{kCalibrationSamples};
 std::array<std::int32_t, 3> g_offsets{};
 constinit mc::SensorlessDrive g_drive{kDriveConfig};
 volatile float g_vbus = 15.0f;
+mc::WaveCapture<1024> g_wave;  // 64 ms
 
 // Trip raised in the ISR, handled in the main loop.
 const char* volatile g_trip_reason = nullptr;
@@ -129,6 +135,7 @@ void on_sample(const board::current_sense::PhaseRaw& raw) {
         kCurrentScale.to_amps(raw.v, g_offsets[1]),
         kCurrentScale.to_amps(raw.w, g_offsets[2]),
     };
+    g_wave.add(i.a, i.b, i.c);
     const float peak = mc::max3(abs_f(i.a), abs_f(i.b), abs_f(i.c));
     if (peak > g_window.peak) g_window.peak = peak;
     if (peak > kTripAmps && g_drive.active()) {
@@ -246,6 +253,10 @@ int main() {
     int attempts = 0;
     std::uint32_t retry_at = 0;
     State last_state = State::Idle;
+    bool captured_if = false;
+    float captured_rpm = -1.0f;
+    std::uint32_t steady_since = 0;
+    float rpm_filtered = 0.0f;  // estimated speed, low-passed per poll
 
     float pot = static_cast<float>(board::current_sense::read_aux(board::current_sense::Aux::Potentiometer));
     float temp = 25.0f;
@@ -264,6 +275,7 @@ int main() {
             pot += kPotFilter * (static_cast<float>(board::current_sense::read_aux(Aux::Potentiometer)) - pot);
             const float cmd = pot_to_rpm(pot);
             g_drive.set_speed_rpm(cmd);
+            rpm_filtered += kPotFilter * (g_drive.speed_rpm() - rpm_filtered);
 
             if (g_drive.active() && !g_trip_reason) {
                 if (g_vbus < kVbusMin || g_vbus > kVbusMax) {
@@ -286,6 +298,8 @@ int main() {
                         want_run = true;
                         latched = false;
                         attempts = 1;
+                        captured_if = false;
+                        captured_rpm = -1.0f;
                         start_drive();
                         print_message("start, attempt ", "", attempts);
                     }
@@ -328,6 +342,26 @@ int main() {
             ++attempts;
             start_drive();
             print_message("restart, attempt ", "", attempts);
+        }
+
+        // Waveform capture.
+        if (!g_wave.armed() && !g_wave.full()) {
+            const float ref = g_drive.reference_rpm();
+            if (s == State::OpenLoop && !captured_if && ref >= kDriveConfig.handover_rpm - 0.5f) {
+                g_wave.arm("if", ref);
+                captured_if = true;
+            }
+            const bool steady = s == State::Run && abs_f(ref - rpm_filtered) < kSteadyRpm &&
+                                abs_f(ref - pot_to_rpm(pot)) < kSteadyRpm;
+            if (!steady) steady_since = now;
+            if (steady && now - steady_since >= kSteadyMs && abs_f(ref - captured_rpm) > kRecaptureRpm) {
+                g_wave.arm("foc", ref);
+                captured_rpm = ref;
+            }
+        }
+        if (g_wave.full()) {
+            g_wave.print(static_cast<int>(board::kPwmHz), [](const char* d, std::size_t n) { board::uart::write(d, n); });
+            steady_since = board::millis();  // printing blocks for ~3 s
         }
 
         if (now - last_report >= kReportPeriodMs) {

@@ -16,6 +16,7 @@
 #include "system.hpp"
 #include "text_format.hpp"
 #include "uart.hpp"
+#include "wave_capture.hpp"
 
 namespace {
 
@@ -61,6 +62,7 @@ struct Window {
     std::uint32_t count;
 };
 Window g_window{};
+mc::WaveCapture<1024> g_wave;  // 64 ms
 float g_fault_amps = 0.0f;
 
 float abs_f(float x) { return x < 0.0f ? -x : x; }
@@ -99,6 +101,7 @@ void on_sample(const board::current_sense::PhaseRaw& raw) {
         g_state = State::Fault;
     }
 
+    g_wave.add(i.a, i.b, i.c);
     const mc::AlphaBeta iab = mc::clarke(i);
     g_window.sum_amplitude += std::sqrt(iab.alpha * iab.alpha + iab.beta * iab.beta);
     if (peak > g_window.peak) g_window.peak = peak;
@@ -205,6 +208,8 @@ int main() {
     int pressed_polls = 0;
     bool reported_fault = false;
     float temp = 0.0f;
+    std::uint32_t run_since = 0;
+    bool captured = false;
 
     for (;;) {
         const std::uint32_t now = board::millis();
@@ -221,6 +226,19 @@ int main() {
             } else {
                 pressed_polls = 0;
             }
+        }
+
+        // Capture once per start, 1 s into the constant-speed phase.
+        const bool running = g_state == State::Running && g_drive.phase() == mc::OpenLoopDrive::Phase::Run;
+        if (!running) {
+            run_since = now;
+            if (g_state != State::Running) captured = false;
+        } else if (!captured && now - run_since >= 1000) {
+            g_wave.arm("vf", mc::erad_s_to_rpm(g_drive.speed_erad_s(), kPolePairs));
+            captured = true;
+        }
+        if (g_wave.full()) {
+            g_wave.print(static_cast<int>(board::kPwmHz), [](const char* d, std::size_t n) { board::uart::write(d, n); });
         }
 
         if (g_state == State::Fault && !reported_fault) {
