@@ -1,4 +1,4 @@
-# Host unit tests for core/ and comm/ (built with the native compiler).
+# Host unit tests for core/, comm/, control/ and estimation/ (built with the native compiler).
 
 add_executable(unit_tests
     main.cpp
@@ -12,7 +12,8 @@ add_executable(unit_tests
     test_current_controller.cpp
     test_estimation.cpp
     test_sensorless_drive.cpp
-    test_wave_capture.cpp)
+    test_wave_capture.cpp
+    test_comm_link.cpp)
 target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/core

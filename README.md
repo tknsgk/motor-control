@@ -23,13 +23,13 @@ own design, then compared against that baseline on the bench.
 | `control/` | Open-loop drive, sensorless sequence; `foc/`: transforms, current loop, SVPWM |
 | `estimation/` | Position / speed estimation (observer + PLL) |
 | `app/` | Applications, state machine, protections |
-| `comm/` | UART log formatting, waveform capture |
+| `comm/` | UART log formatting, waveform capture, PC link (commands, telemetry frames) |
 | `boards/b-g431b-esc1/` | Board support: startup, clocks, PWM, ADC/OPAMP, UART |
 | `motors/` | Motor constants (physical units) |
 | `reference/mcsdk-baseline/` | How the MCSDK reference firmware was configured (image kept locally, not in git) |
 | `third_party/cmsis/` | Arm CMSIS-Core and ST device headers (Apache-2.0) |
 | `tests/` | Host unit tests |
-| `tools/` | Build, flash, monitor and test scripts (Windows `.ps1`, Linux `.sh`) |
+| `tools/` | Build, flash, monitor and test scripts (Windows `.ps1`, Linux `.sh`); `ui/`: browser UI |
 
 ## Roadmap
 
@@ -45,7 +45,7 @@ own design, then compared against that baseline on the bench.
 
 | | Windows | Linux (Debian/Ubuntu) |
 |---|---|---|
-| ARM compiler | [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) (`arm-none-eabi`), or the copy inside STM32CubeIDE | `sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi` |
+| ARM compiler | [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) (`arm-none-eabi`), or the copy inside STM32CubeIDE | `sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib` |
 | CMake + Ninja | `winget install Kitware.CMake Ninja-build.Ninja` | `sudo apt install cmake ninja-build` |
 | Flashing | built-in drag & drop, or [xPack OpenOCD](https://xpack-dev-tools.github.io/openocd-xpack/) | `sudo apt install openocd` |
 | Host compiler (tests) | MSYS2 UCRT64 g++ (`pacman -S mingw-w64-ucrt-x86_64-gcc`) | `sudo apt install g++` |
@@ -96,7 +96,7 @@ To go back to the known-good MCSDK firmware, see
 
 ### Watch the output
 
-UART at 115200 8N1 on the ST-LINK virtual COM port.
+UART at 921600 8N1 on the ST-LINK virtual COM port.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\monitor.ps1        # Windows (auto-detects the COM port)
@@ -106,11 +106,12 @@ powershell -ExecutionPolicy Bypass -File tools\monitor.ps1        # Windows (aut
 tools/monitor.sh /dev/ttyACM0                                      # Linux
 ```
 
-Any terminal works too (PuTTY, Tera Term, `screen /dev/ttyACM0 115200`, `picocom -b 115200 /dev/ttyACM0`).
+Any terminal works too (PuTTY, Tera Term, `screen /dev/ttyACM0 921600`, `picocom -b 921600 /dev/ttyACM0`).
+For `sensorless_speed`, the [browser UI](#pc-interface) shows the same data as plots.
 
 ### Unit tests
 
-The hardware-independent code (`core/`, `comm/`) is tested on the PC.
+The hardware-independent code (`core/`, `comm/`, `control/`, `estimation/`) is tested on the PC.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\test.ps1            # Windows
@@ -242,7 +243,7 @@ the EMF is a few tens of mV.
 - Angle correction after the hand-over: the PLL angle is used 1.5 PWM periods
   earlier (`angle_lead_periods = -1.5`). Without it, the angle is ~12 deg ahead
   at 3000 rpm and back-EMF leaks into Vd. Measured by sweeping the correction
-  at 3000 rpm (the firmware does this once per start above 2900 rpm):
+  at 3000 rpm (the `sweep` command repeats this while running):
 
   | Lead [periods] | 0 | -0.5 | -1.0 | **-1.5** | -2.0 | -3.0 |
   |---|---|---|---|---|---|---|
@@ -254,7 +255,7 @@ the EMF is a few tens of mV.
 - Drive faults: no lock within 1 s at the hand-over speed, estimate below
   300 rpm, overspeed above 3600 rpm. The first two restart the sequence
   after 1 s, up to 3 attempts.
-- Protection trips (latched until the button): phase current > 8 A,
+- Protection trips (latched until the next start): phase current > 8 A,
   bus voltage outside 8..18.4 V, board temperature > 70 C.
 - Hand-over also requires |EMF| within 30 % of lambda * w. On a stalled
   rotor, an inductance mismatch leaves w * dL * Id on the q axis, which the
@@ -287,6 +288,48 @@ stop
 STOP cmd=1043 ref=553 rpm=554 Iq=0.067 Ipk=0.21
 stopped
 ```
+
+## PC interface
+
+`sensorless_speed` also takes text commands on the UART and can stream
+telemetry, for the browser UI in [`tools/ui/`](tools/ui/README.md)
+(Chrome, or Firefox 151+; no install, no build).
+
+| Command | Effect |
+|---|---|
+| `start`, `stop` | Same as the button |
+| `rpm <value>` | Speed command from the PC (500..3000 rpm) instead of the potentiometer |
+| `pot` | Speed command from the potentiometer again |
+| `tel on` / `tel off` | Binary telemetry frames at 1 kHz |
+| `get`, `set <name> <value>` | List / change parameters: current and speed PI gains, Iq limit, slew rate, angle lead (not saved) |
+| `wave` | Capture the phase currents now |
+| `sweep` | Step the angle lead and print Vd/Vq/Id/Iq for each value |
+| `help` | List the commands |
+
+Telemetry: each frame carries the state, fault, speed command, reference and
+estimate, Id/Iq references and measurements, Vd/Vq (averaged over the 16 PWM
+periods of the frame), peak phase current, bus voltage and temperature, framed
+as `A5 5A len payload crc8` between the text lines (`comm/telemetry.hpp`).
+UART transmission goes through a queue drained by DMA, so the main loop does
+not wait for the serial line. With telemetry on, waveform captures happen only
+on request (`wave`).
+
+The UI plots speed, currents and voltages, sets the command and parameters,
+shows waveform captures and measures speed step responses. Bench results
+(15 V, no load, speed PI as above):
+
+| Step [rpm] | Slew [rpm/s] | 10→90 % [ms] | to 90 % [ms] | Overshoot [%] | Settling [ms] | Lag on the ramp [ms] |
+|---|---|---|---|---|---|---|
+| 999 → 1500 | 1000 | 393 | 449 | 2.3 | 541 | 1 |
+| 1391 → 3000 | 1000 | 1289 | 1451 | 1.1 | 1610 | 1 |
+| 1330 → 1470 | 1000 | 101 | 128 | 8.7 | 203 | 6 |
+| 1500 → 1000 | 10000 | 36 | 53 | 17.7 | 158 | – |
+
+With the 1000 rpm/s slew rate, the time to 90 % is set by the ramp; the
+speed follows the ramp within ~1 ms because the loop has two integrators (PI
+and the mechanics), so a constant-slope reference leaves no steady error.
+Short ramps end before the response settles, hence the larger overshoot of
+small steps.
 
 ## Measurements
 

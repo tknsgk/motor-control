@@ -82,9 +82,9 @@ watts to ~6 mW.
 
 1. Flash `bringup_open_loop`, start, wait 1 s at 600 rpm: a `vf` capture is
    printed over the UART.
-2. Flash `sensorless_speed`, start: an `if` capture is taken just before the
+2. Flash `sensorless_speed`, start (telemetry off, the default): an `if` capture is taken just before the
    hand-over, and a `foc` capture each time the speed has been steady at a new
-   potentiometer setting for 1 s.
+   speed command for 1 s. The `wave` command captures on request.
 3. Save the serial output and plot it:
 
 ```sh

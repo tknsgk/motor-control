@@ -27,6 +27,7 @@ void DebugMon_Handler() __attribute__((weak, alias("Default_Handler")));
 void PendSV_Handler() __attribute__((weak, alias("Default_Handler")));
 void SysTick_Handler() __attribute__((weak, alias("Default_Handler")));
 void ADC1_2_IRQHandler() __attribute__((weak, alias("Default_Handler")));
+void DMA1_Channel1_IRQHandler() __attribute__((weak, alias("Default_Handler")));
 void EXTI15_10_IRQHandler() __attribute__((weak, alias("Default_Handler")));
 }
 
@@ -59,6 +60,7 @@ constexpr VectorTable make_vector_table() {
     t.core[14] = SysTick_Handler;
     for (auto& h : t.irq) h = Default_Handler;
     t.irq[ADC1_2_IRQn] = ADC1_2_IRQHandler;
+    t.irq[DMA1_Channel1_IRQn] = DMA1_Channel1_IRQHandler;
     t.irq[EXTI15_10_IRQn] = EXTI15_10_IRQHandler;
     return t;
 }

@@ -5,6 +5,6 @@
 # Needs read access to the port (add yourself to the "dialout" group).
 set -euo pipefail
 port="${1:-/dev/ttyACM0}"
-stty -F "$port" 115200 raw -echo
-echo "--- $port @ 115200 (Ctrl+C to stop) ---"
+stty -F "$port" 921600 raw -echo
+echo "--- $port @ 921600 (Ctrl+C to stop) ---"
 cat "$port"

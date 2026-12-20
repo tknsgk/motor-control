@@ -45,6 +45,6 @@ inline constexpr int kAdcFullScale = 4096;    // 12-bit
 // ---- User interface ----------------------------------------------------------
 //   Push button: PC10, active low (external pull-up)
 //   UART: USART2, TX PB3 / RX PB4 (AF7), routed to the ST-LINK virtual COM port
-inline constexpr std::uint32_t kUartBaud = 115'200;
+inline constexpr std::uint32_t kUartBaud = 921'600;
 
 }  // namespace board

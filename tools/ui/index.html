@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motor-control UI</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e2e2dd;
+    --accent: #2f6fde; --ok: #1f8a4c; --warn: #b8860b; --bad: #c8362f;
+    --s1: #2f6fde; --s2: #d9822b; --s3: #1f8a4c; --s4: #9a4fc4;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161615; --panel: #20201e; --text: #ecece8; --muted: #9a9a93; --line: #34342f;
+      --accent: #6b9bf2; --s1: #6b9bf2; --s2: #f0a050; --s3: #4cc07d; --s4: #c08ae0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line);
+           background: var(--panel); position: sticky; top: 0; z-index: 1; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; }
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 12px; padding: 12px 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .side { display: flex; flex-direction: column; gap: 12px; }
+  .charts { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel);
+           color: var(--text); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+  input[type=number], input[type=text], select { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line);
+           background: var(--bg); color: var(--text); width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .stat { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+  .stat dt { color: var(--muted); }
+  .stat dd { margin: 0; text-align: right; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; padding: 4px 12px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; border: 1px solid var(--line); }
+  .pill.run { color: var(--ok); border-color: var(--ok); }
+  .pill.fault { color: var(--bad); border-color: var(--bad); }
+  .pill.busy { color: var(--warn); border-color: var(--warn); }
+  .muted { color: var(--muted); }
+  .spacer { flex: 1; }
+  .chart { position: relative; }
+  .chart canvas { width: 100%; height: 190px; display: block; }
+  .legend { display: flex; gap: 14px; font-size: 12px; margin-bottom: 4px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle;
+                         background: var(--c); }
+  .legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
+  .legend .val { font-variant-numeric: tabular-nums; color: var(--muted); }
+  table.steps { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+  table.steps th, table.steps td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.steps th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  table.steps tr:first-child td { font-weight: 600; }
+  .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  table.params { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.params td { padding: 3px 2px; vertical-align: middle; }
+  table.params td:first-child { font-family: ui-monospace, monospace; }
+  table.params input { padding: 3px 6px; }
+  table.params .range { color: var(--muted); font-size: 11px; }
+  #console { height: 180px; overflow-y: auto; font: 12px ui-monospace, Consolas, monospace; white-space: pre-wrap;
+             background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  #console .tx { color: var(--accent); }
+  #console .err { color: var(--bad); }
+  .notice { padding: 10px 16px; background: #fff3cd; color: #5c4400; border-bottom: 1px solid #e8d48a; display: none; }
+</style>
+</head>
+<body>
+<div class="notice" id="notice"></div>
+<header>
+  <h1>motor-control</h1>
+  <button id="connect" class="primary">Connect</button>
+  <span id="state" class="pill">offline</span>
+  <span id="fault" class="muted"></span>
+  <span class="spacer"></span>
+  <span id="link" class="muted"></span>
+</header>
+
+<main>
+  <div class="side">
+    <section>
+      <h2>Drive</h2>
+      <div class="row" style="margin-bottom:10px">
+        <button id="start" class="primary" disabled>Start</button>
+        <button id="stop" class="danger" disabled>Stop</button>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <span class="muted" style="flex:0 0 auto">Set speed with</span>
+        <div class="seg" style="flex:0 0 auto">
+          <button id="srcKnob" disabled title="the blue potentiometer on the ESC board">Board knob</button><button id="srcPc" disabled title="the slider and number below">Slider</button>
+        </div>
+      </div>
+      <div class="row" style="margin:4px 0 6px">
+        <input id="rpmSlider" type="range" min="500" max="3000" step="10" value="1000" style="flex:3" disabled>
+        <input id="rpm" type="number" min="500" max="3000" step="10" value="1000" disabled>
+      </div>
+      <p class="muted" style="margin:4px 0 0">Active command: <strong id="cmdNow">–</strong></p>
+    </section>
+
+    <section>
+      <h2>Status</h2>
+      <dl class="stat">
+        <dt>Speed</dt><dd id="vRpm">–</dd>
+        <dt>Reference</dt><dd id="vRef">–</dd>
+        <dt>Iq / Id</dt><dd id="vI">–</dd>
+        <dt>Vq / Vd</dt><dd id="vV">–</dd>
+        <dt>Peak phase current</dt><dd id="vPk">–</dd>
+        <dt>Bus voltage</dt><dd id="vBus">–</dd>
+        <dt>Temperature</dt><dd id="vTemp">–</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h2>Parameters</h2>
+      <table class="params"><tbody id="params"><tr><td class="muted">connect to load</td></tr></tbody></table>
+      <div class="row" style="margin-top:8px">
+        <button id="reload" disabled>Reload</button>
+      </div>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">Changes are lost on reset.</p>
+    </section>
+
+    <section>
+      <h2>Tools</h2>
+      <div class="row">
+        <button id="wave" disabled>Capture currents</button>
+        <button id="sweep" disabled>Lead sweep</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="charts">
+    <section>
+      <div class="row" style="margin-bottom:6px">
+        <h2 style="margin:0">Live</h2>
+        <span class="spacer"></span>
+        <label class="muted" style="flex:0 0 auto">Window</label>
+        <select id="window" style="flex:0 0 80px">
+          <option value="2">2 s</option><option value="5" selected>5 s</option><option value="10">10 s</option>
+        </select>
+        <button id="pause" style="flex:0 0 auto">Pause</button>
+        <button id="csv" style="flex:0 0 auto">Save CSV</button>
+      </div>
+      <div class="chart" id="chSpeed"></div>
+      <div class="chart" id="chCurrent"></div>
+      <div class="chart" id="chVoltage"></div>
+    </section>
+
+    <section>
+      <div class="row" style="margin-bottom:6px">
+        <h2 style="margin:0">Step response</h2>
+        <span class="spacer"></span>
+        <span id="stepStatus" class="muted" style="flex:0 0 auto">waiting for a speed step in RUN</span>
+        <button id="stepClear" style="flex:0 0 auto">Clear</button>
+      </div>
+      <div class="chart" id="chStep"></div>
+      <div style="overflow-x:auto">
+        <table class="steps">
+          <thead><tr>
+            <th>#</th><th>step [rpm]</th><th>accel</th><th>spd_kp</th><th>spd_ki</th>
+            <th title="time to 10 % → 90 % of the step">10→90 % [ms]</th>
+            <th title="time from the command change to 90 %">to 90 % [ms]</th>
+            <th title="peak beyond the command, % of the step">overshoot [%]</th>
+            <th title="until the speed stays within ±2 % of the step (at least ±5 rpm)">settling [ms]</th>
+            <th title="reference − speed while the reference ramps, as time">ramp lag [ms]</th>
+          </tr></thead>
+          <tbody id="steps"></tbody>
+        </table>
+      </div>
+      <p class="hint">A step is a command change of 20 rpm or more within 1 ms (PC command or a fast knob turn).
+        With <code>accel</code> at 1000 rpm/s the reference ramps and the speed lags behind it by the ramp lag;
+        raise <code>accel</code> to see the speed loop itself.</p>
+    </section>
+
+    <section>
+      <h2>Phase currents (last capture)</h2>
+      <div class="chart" id="chWave"></div>
+    </section>
+
+    <section>
+      <h2>Console</h2>
+      <div id="console"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="cmd" type="text" placeholder="command, e.g. help" style="flex:4" disabled>
+        <button id="send" disabled>Send</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+// ---- Protocol (see comm/telemetry.hpp) --------------------------------------------
+const BAUD = 921600;
+const SYNC0 = 0xA5, SYNC1 = 0x5A;
+const FIELDS = ["cmd_rpm", "ref_rpm", "rpm", "id_ref", "iq_ref", "id", "iq", "vd", "vq", "ipk", "vbus", "temp"];
+const PAYLOAD = 4 + 4 * FIELDS.length;
+const TEL_HZ = 1000;
+const STATES = ["IDLE", "ALIGN", "I/F", "RUN", "STOPPING", "FAULT"];
+const FAULTS = ["", "no lock at hand-over", "estimate lost", "overspeed"];
+
+function crc8(bytes) {
+  let crc = 0;
+  for (const b of bytes) {
+    crc ^= b;
+    for (let i = 0; i < 8; i++) crc = (crc & 0x80) ? ((crc << 1) ^ 0x07) & 0xFF : (crc << 1) & 0xFF;
+  }
+  return crc;
+}
+
+// Splits the byte stream into text lines and telemetry frames.
+class StreamParser {
+  constructor(onLine, onFrame) {
+    this.onLine = onLine; this.onFrame = onFrame;
+    this.mode = 0; this.text = []; this.frame = null; this.need = 0;
+    this.crcErrors = 0;
+  }
+  push(chunk) {
+    for (let i = 0; i < chunk.length; i++) {
+      const b = chunk[i];
+      switch (this.mode) {
+        case 0:  // text
+          if (b === SYNC0) { this.mode = 1; break; }
+          if (b === 0x0A) { this.onLine(new TextDecoder().decode(new Uint8Array(this.text))); this.text = []; }
+          else if (b >= 0x20 && b < 0x7F && this.text.length < 512) this.text.push(b);
+          break;
+        case 1:  // after SYNC0
+          if (b === SYNC1) { this.mode = 2; } else { this.mode = 0; i--; }
+          break;
+        case 2:  // length
+          if (b !== PAYLOAD) { this.mode = 0; this.crcErrors++; break; }
+          this.frame = new Uint8Array(PAYLOAD + 2); this.frame[0] = b; this.need = PAYLOAD + 1; this.pos = 1;
+          this.mode = 3;
+          break;
+        case 3:  // payload + crc
+          this.frame[this.pos++] = b;
+          if (--this.need === 0) {
+            const body = this.frame.subarray(0, PAYLOAD + 1);
+            this.mode = 0;
+            if (crc8(body) === this.frame[PAYLOAD + 1]) {
+              this.onFrame(this.decode(body));
+            } else {
+              // False header or damaged frame: rescan the bytes after the header.
+              this.crcErrors++;
+              this.push(this.frame.slice());
+            }
+          }
+          break;
+      }
+    }
+  }
+  decode(body) {
+    const dv = new DataView(body.buffer, body.byteOffset + 1, PAYLOAD);
+    const f = { seq: dv.getUint16(0, true), state: dv.getUint8(2), fault: dv.getUint8(3) };
+    FIELDS.forEach((name, k) => { f[name] = dv.getFloat32(4 + 4 * k, true); });
+    return f;
+  }
+}
+
+// ---- Sample history ------------------------------------------------------------------
+const CAP = 10 * TEL_HZ;
+const hist = { n: 0, head: 0 };
+for (const name of FIELDS) hist[name] = new Float32Array(CAP);
+
+function store(f) {
+  for (const name of FIELDS) hist[name][hist.head] = f[name];
+  hist.head = (hist.head + 1) % CAP;
+  hist.n = Math.min(hist.n + 1, CAP);
+}
+// k-th sample of the last `count` (oldest first)
+function at(name, count, k) { return hist[name][(hist.head - count + k + CAP) % CAP]; }
+
+// ---- Charts --------------------------------------------------------------------------
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+class Chart {
+  constructor(host, title, unit, series) {
+    this.unit = unit; this.series = series;
+    const legend = document.createElement("div"); legend.className = "legend";
+    const t = document.createElement("strong"); t.textContent = title; t.style.marginRight = "6px"; legend.append(t);
+    this.vals = series.map((s) => {
+      const el = document.createElement("span"); el.style.setProperty("--c", css(s.color));
+      if (s.dash) el.className = "dash";
+      el.append(s.label + " ");
+      const v = document.createElement("span"); v.className = "val"; el.append(v); legend.append(el);
+      return v;
+    });
+    this.canvas = document.createElement("canvas");
+    host.append(legend, this.canvas);
+  }
+  // count samples, oldest first; get(series, k) returns a value
+  draw(count, get, xLabel) {
+    const c = this.canvas, dpr = window.devicePixelRatio || 1;
+    const w = c.clientWidth, h = c.clientHeight;
+    if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+    const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const L = 52, R = 8, T = 6, B = 20, pw = w - L - R, ph = h - T - B;
+
+    let lo = Infinity, hi = -Infinity;
+    for (const s of this.series) for (let k = 0; k < count; k++) { const v = get(s, k); if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (!isFinite(lo)) { lo = 0; hi = 1; }
+    if (hi - lo < (this.series[0].minSpan || 1e-3)) { const m = (hi + lo) / 2, s = (this.series[0].minSpan || 1e-3) / 2; lo = m - s; hi = m + s; }
+    const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    const y = (v) => T + ph * (1 - (v - lo) / (hi - lo));
+
+    // grid
+    g.strokeStyle = css("--line"); g.fillStyle = css("--muted"); g.lineWidth = 1; g.font = "11px system-ui, sans-serif";
+    const step = niceStep((hi - lo) / 4);
+    g.textAlign = "right"; g.textBaseline = "middle";
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+      const yy = Math.round(y(v)) + 0.5;
+      g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke();
+      g.fillText(fmtTick(v, step), L - 6, yy);
+    }
+    g.textAlign = "left"; g.textBaseline = "top"; g.fillText(this.unit, 4, T);
+    g.textAlign = "right"; g.fillText(xLabel, L + pw, T + ph + 5);
+
+    // series: min/max per pixel column
+    for (const s of this.series) {
+      g.strokeStyle = css(s.color); g.lineWidth = 1.5; g.setLineDash(s.dash ? [5, 3] : []);
+      g.beginPath();
+      if (count <= pw) {
+        for (let k = 0; k < count; k++) {
+          const xx = L + (count > 1 ? pw * k / (count - 1) : 0), yy = y(get(s, k));
+          k ? g.lineTo(xx, yy) : g.moveTo(xx, yy);
+        }
+      } else {
+        for (let px = 0; px < pw; px++) {
+          const k0 = Math.floor(count * px / pw), k1 = Math.max(k0 + 1, Math.floor(count * (px + 1) / pw));
+          let mn = Infinity, mx = -Infinity;
+          for (let k = k0; k < k1; k++) { const v = get(s, k); if (v < mn) mn = v; if (v > mx) mx = v; }
+          px ? g.lineTo(L + px, y(mn)) : g.moveTo(L + px, y(mn));
+          if (mx !== mn) g.lineTo(L + px, y(mx));
+        }
+      }
+      g.stroke();
+    }
+    g.setLineDash([]);
+    if (count > 0) this.series.forEach((s, i) => { this.vals[i].textContent = fmtVal(get(s, count - 1), s.digits ?? 3); });
+  }
+}
+
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const m = raw / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+}
+// Axis label with as many decimals as the grid step needs.
+function fmtTick(v, step) {
+  const d = step >= 1 ? 0 : Math.min(6, -Math.floor(Math.log10(step) + 1e-9));
+  return v.toFixed(d);
+}
+function fmtVal(v, digits) { return Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(digits); }
+
+const charts = {
+  speed: new Chart(document.getElementById("chSpeed"), "Speed", "rpm", [
+    { key: "cmd_rpm", label: "command", color: "--s4", dash: true, digits: 0, minSpan: 20 },
+    { key: "ref_rpm", label: "reference", color: "--s2", dash: true, digits: 0 },
+    { key: "rpm", label: "estimated", color: "--s1", digits: 0 },
+  ]),
+  current: new Chart(document.getElementById("chCurrent"), "Current", "A", [
+    { key: "iq_ref", label: "Iq ref", color: "--s2", dash: true, minSpan: 0.1 },
+    { key: "iq", label: "Iq", color: "--s1" },
+    { key: "id_ref", label: "Id ref", color: "--s4", dash: true },
+    { key: "id", label: "Id", color: "--s3" },
+  ]),
+  voltage: new Chart(document.getElementById("chVoltage"), "Voltage", "V", [
+    { key: "vq", label: "Vq", color: "--s1", digits: 2, minSpan: 0.2 },
+    { key: "vd", label: "Vd", color: "--s3", digits: 2 },
+  ]),
+};
+const waveChart = new Chart(document.getElementById("chWave"), "", "A", [
+  { key: 0, label: "U", color: "--s1", minSpan: 0.1 },
+  { key: 1, label: "V", color: "--s2" },
+  { key: 2, label: "W", color: "--s3" },
+]);
+let wave = null;      // { tag, rpm, fs, a: [[],[],[]] } being received
+let lastWave = null;  // completed capture
+
+// ---- Step response ---------------------------------------------------------------------
+const stepChart = new Chart(document.getElementById("chStep"), "", "rpm", [
+  { key: "cmd", label: "command", color: "--s4", dash: true, digits: 0, minSpan: 20 },
+  { key: "ref", label: "reference", color: "--s2", dash: true, digits: 0 },
+  { key: "rpm", label: "speed", color: "--s1", digits: 0 },
+]);
+const STEP_MIN = 20;          // rpm per frame
+const SETTLE_HOLD = 300;      // ms inside the band to call it settled
+const STEP_MAX = 5000;        // ms
+const paramVals = {};
+let stepNo = 0, lastStep = null;
+
+class StepMeter {
+  constructor() { this.prevCmd = null; this.cur = null; }
+  feed(f) {
+    const jumped = this.prevCmd !== null && Math.abs(f.cmd_rpm - this.prevCmd) >= STEP_MIN;
+    this.prevCmd = f.cmd_rpm;
+    if (this.cur && (f.state !== 3 || jumped)) {
+      this.cur = null;
+      $("stepStatus").textContent = jumped ? "step interrupted by a new step" : "step aborted (left RUN)";
+    }
+    if (jumped && f.state === 3) this.begin(f);
+    if (!this.cur) return;
+    const c = this.cur;
+    c.cmd.push(f.cmd_rpm); c.ref.push(f.ref_rpm); c.rpm.push(f.rpm);
+    const t = c.rpm.length - 1;
+    const band = Math.max(0.02 * Math.abs(c.target - c.y0), 5);
+    if (Math.abs(f.rpm - c.target) > band || Math.abs(f.ref_rpm - c.target) > 0.5) c.lastOut = t;
+    if (t - c.lastOut >= SETTLE_HOLD || t >= STEP_MAX) this.finish();
+  }
+  begin(f) {
+    // Speed before the step: mean of the previous 20 ms.
+    const n = Math.min(20, hist.n - 1);
+    let y0 = 0;
+    for (let k = 0; k < n; k++) y0 += at("rpm", n + 1, k);
+    y0 = n > 0 ? y0 / n : f.rpm;
+    this.cur = { y0, target: f.cmd_rpm, cmd: [], ref: [], rpm: [], lastOut: 0,
+                 params: { ...paramVals } };
+    $("stepStatus").textContent = `measuring ${y0.toFixed(0)} → ${f.cmd_rpm.toFixed(0)} rpm…`;
+  }
+  finish() {
+    const c = this.cur; this.cur = null;
+    const d = c.target - c.y0;
+    const prog = c.rpm.map((v) => (v - c.y0) / d);
+    const first = (x) => { const i = prog.findIndex((p) => p >= x); return i < 0 ? null : i; };
+    const t10 = first(0.1), t90 = first(0.9);
+    const over = Math.max(0, (Math.max(...prog) - 1) * 100);
+    const settled = c.rpm.length - 1 - c.lastOut >= SETTLE_HOLD;
+    // Ramp lag: mean (reference − speed) over the middle half of the ramp, divided by the slope.
+    const rampEnd = c.ref.findIndex((v) => Math.abs(v - c.target) <= 0.5);
+    let lag = null;
+    if (rampEnd > 40) {
+      let e = 0, k0 = Math.floor(rampEnd / 4), k1 = Math.floor(rampEnd * 3 / 4);
+      for (let k = k0; k < k1; k++) e += c.ref[k] - c.rpm[k];
+      const slope = (c.ref[k1] - c.ref[k0]) / (k1 - k0);   // rpm per ms
+      if (Math.abs(slope) > 1e-3) lag = (e / (k1 - k0)) / slope;
+    }
+    lastStep = c;
+    const row = document.createElement("tr");
+    const cell = (v) => { const td = document.createElement("td"); td.textContent = v; row.append(td); };
+    const p = c.params;
+    cell(++stepNo);
+    cell(`${c.y0.toFixed(0)} → ${c.target.toFixed(0)}`);
+    cell(p.accel ?? "?"); cell(p.spd_kp ?? "?"); cell(p.spd_ki ?? "?");
+    cell(t10 !== null && t90 !== null ? t90 - t10 : "–");
+    cell(t90 ?? "–");
+    cell(over.toFixed(1));
+    cell(settled ? c.lastOut + 1 : "> " + STEP_MAX);
+    cell(lag !== null ? lag.toFixed(0) : "–");
+    $("steps").prepend(row);
+    while ($("steps").childElementCount > 10) $("steps").lastChild.remove();
+    $("stepStatus").textContent = `step #${stepNo} done`;
+  }
+}
+const stepMeter = new StepMeter();
+$("stepClear").onclick = () => { $("steps").innerHTML = ""; lastStep = null; stepNo = 0; $("stepStatus").textContent = "cleared"; };
+
+let paused = false;
+function frameLoop() {
+  if (!paused) {
+    const count = Math.min(hist.n, Number(document.getElementById("window").value) * TEL_HZ);
+    const label = `last ${(count / TEL_HZ).toFixed(1)} s`;
+    for (const ch of Object.values(charts)) ch.draw(count, (s, k) => at(s.key, count, k), label);
+  }
+  const st = stepMeter.cur || lastStep;
+  if (st) stepChart.draw(st.rpm.length, (s, k) => st[s.key][k],
+    `${stepMeter.cur ? "measuring" : "last step"}, ${st.rpm.length} ms`);
+  if (lastWave) {
+    const n = lastWave.a[0].length;
+    waveChart.draw(n, (s, k) => lastWave.a[s.key][k] / 1000,
+      `${lastWave.tag} @ ${lastWave.rpm} rpm, ${(n / lastWave.fs * 1000).toFixed(0)} ms`);
+  }
+  requestAnimationFrame(frameLoop);
+}
+requestAnimationFrame(frameLoop);
+
+// ---- Serial link ---------------------------------------------------------------------
+let port = null, reader = null, writer = null;
+const stats = { frames: 0, lost: 0, lastSeq: -1, rate: 0 };
+const parser = new StreamParser(onLine, onFrame);
+
+function onFrame(f) {
+  if (stats.lastSeq >= 0) stats.lost += (f.seq - stats.lastSeq - 1 + 65536) % 65536;
+  stats.lastSeq = f.seq; stats.frames++;
+  store(f);
+  stepMeter.feed(f);
+  latest = f;
+}
+let latest = null;
+
+function onLine(line) {
+  if (line.startsWith("WAVE ")) return onWaveLine(line);
+  if (line.startsWith("PARAM ")) onParamLine(line);
+  else if (line.startsWith("SRC ")) setSource(line.slice(4) === "pc");
+  else if (line.startsWith("OK rpm")) setSource(true);
+  else if (line === "OK pot") setSource(false);
+  log(line, line.startsWith("ERR") || line.startsWith("TRIP") || line.startsWith("drive fault") ? "err" : "");
+}
+
+function onWaveLine(line) {
+  const w = line.split(" ");
+  if (w[2] === "begin") { wave = { tag: w[1], rpm: w[3], fs: Number(w[4]), a: [[], [], []] }; log(`capture "${w[1]}" receiving...`); return; }
+  if (!wave) return;
+  if (w[2] === "end") { lastWave = wave; wave = null; log(`capture "${lastWave.tag}" done (${lastWave.a[0].length} samples)`); return; }
+  for (let p = 0; p < 3; p++) wave.a[p].push(Number(w[3 + p]));
+}
+
+const params = new Map();
+function onParamLine(line) {
+  const [, name, value, min, max, ...unit] = line.split(" ");
+  let row = params.get(name);
+  if (!row) {
+    if (params.size === 0) $("params").innerHTML = "";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td title="${unit.join(" ")}">${name}</td><td><input type="number" step="any"></td>
+      <td><button>Set</button></td>`;
+    const input = tr.querySelector("input"), btn = tr.querySelector("button");
+    const range = document.createElement("div"); range.className = "range";
+    tr.children[1].append(range);
+    const apply = () => send(`set ${name} ${input.value}`);
+    btn.onclick = apply;
+    input.onkeydown = (e) => { if (e.key === "Enter") apply(); };
+    $("params").append(tr);
+    row = { input, range };
+    params.set(name, row);
+  }
+  row.input.value = value; row.input.min = min; row.input.max = max;
+  paramVals[name] = value;
+  row.range.textContent = `${min} … ${max} ${unit.join(" ")}`;
+}
+
+async function connect() {
+  if (!("serial" in navigator)) return;
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: BAUD, bufferSize: 1 << 16 });
+  } catch (e) { log(String(e), "err"); port = null; return; }
+  writer = port.writable.getWriter();
+  setConnected(true);
+  log(`connected at ${BAUD} baud`);
+  await send("tel on");
+  await send("get");
+  readLoop();
+}
+
+async function readLoop() {
+  try {
+    reader = port.readable.getReader();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) parser.push(value);
+    }
+  } catch (e) {
+    log(`link lost: ${e.message || e}`, "err");
+  } finally {
+    try { reader.releaseLock(); } catch {}
+    reader = null;
+    if (port) await disconnect(false);
+  }
+}
+
+async function disconnect(polite = true) {
+  const p = port; port = null;
+  if (!p) return;
+  if (polite && writer) { try { await writer.write(new TextEncoder().encode("tel off\n")); } catch {} }
+  try { if (reader) await reader.cancel(); } catch {}
+  try { writer.releaseLock(); } catch {}
+  writer = null;
+  try { await p.close(); } catch {}
+  setConnected(false);
+  log("disconnected");
+}
+
+async function send(cmd) {
+  if (!writer) return;
+  log("> " + cmd, "tx");
+  try { await writer.write(new TextEncoder().encode(cmd + "\n")); } catch (e) { log(String(e), "err"); }
+}
+
+function setConnected(on) {
+  $("connect").textContent = on ? "Disconnect" : "Connect";
+  $("connect").className = on ? "" : "primary";
+  for (const id of ["start", "stop", "srcKnob", "srcPc", "reload", "wave", "sweep", "cmd", "send"]) $(id).disabled = !on;
+  if (!on) setSource(null);
+  if (!on) { $("state").textContent = "offline"; $("state").className = "pill"; $("fault").textContent = ""; latest = null; }
+  stats.lastSeq = -1;
+}
+
+// ---- Status refresh (4 Hz) -----------------------------------------------------------
+let lastFrames = 0;
+setInterval(() => {
+  stats.rate = (stats.frames - lastFrames) * 4; lastFrames = stats.frames;
+  if (port) $("link").textContent = `${stats.rate} frames/s · lost ${stats.lost} · crc ${parser.crcErrors}`;
+  else $("link").textContent = "";
+  if (!latest) return;
+  const f = latest, st = STATES[f.state] ?? "?";
+  $("state").textContent = st;
+  $("state").className = "pill " + (st === "RUN" ? "run" : st === "FAULT" ? "fault" : st === "IDLE" ? "" : "busy");
+  $("fault").textContent = FAULTS[f.fault] ? "fault: " + FAULTS[f.fault] : "";
+  $("vRpm").textContent = f.rpm.toFixed(0) + " rpm";
+  $("vRef").textContent = f.ref_rpm.toFixed(0) + " rpm";
+  $("cmdNow").textContent = f.cmd_rpm.toFixed(0) + " rpm";
+  $("vI").textContent = `${f.iq.toFixed(3)} / ${f.id.toFixed(3)} A`;
+  $("vV").textContent = `${f.vq.toFixed(2)} / ${f.vd.toFixed(2)} V`;
+  $("vPk").textContent = f.ipk.toFixed(2) + " A";
+  $("vBus").textContent = f.vbus.toFixed(2) + " V";
+  $("vTemp").textContent = f.temp.toFixed(1) + " °C";
+}, 250);
+
+// ---- Console -------------------------------------------------------------------------
+function log(text, cls = "") {
+  const c = $("console"), atBottom = c.scrollTop + c.clientHeight >= c.scrollHeight - 4;
+  const div = document.createElement("div"); div.textContent = text; if (cls) div.className = cls;
+  c.append(div);
+  while (c.childElementCount > 500) c.firstChild.remove();
+  if (atBottom) c.scrollTop = c.scrollHeight;
+}
+
+// ---- Controls ------------------------------------------------------------------------
+$("connect").onclick = () => (port ? disconnect() : connect());
+$("start").onclick = () => send("start");
+$("stop").onclick = () => send("stop");
+// Source of the speed command; null = unknown (offline).
+function setSource(pc) {
+  $("srcPc").classList.toggle("on", pc === true);
+  $("srcKnob").classList.toggle("on", pc === false);
+  $("rpm").disabled = $("rpmSlider").disabled = pc !== true;
+}
+const sendRpm = () => send(`rpm ${$("rpm").value}`);
+$("srcPc").onclick = sendRpm;
+$("srcKnob").onclick = () => send("pot");
+$("rpmSlider").oninput = () => { $("rpm").value = $("rpmSlider").value; };
+$("rpmSlider").onchange = sendRpm;
+$("rpm").onchange = () => { $("rpmSlider").value = $("rpm").value; sendRpm(); };
+$("reload").onclick = () => send("get");
+$("wave").onclick = () => send("wave");
+$("sweep").onclick = () => send("sweep");
+$("send").onclick = () => { const v = $("cmd").value.trim(); if (v) send(v); $("cmd").value = ""; };
+$("cmd").onkeydown = (e) => { if (e.key === "Enter") $("send").onclick(); };
+$("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Resume" : "Pause"; };
+$("csv").onclick = () => {
+  const count = Math.min(hist.n, Number($("window").value) * TEL_HZ);
+  const rows = ["t_s," + FIELDS.join(",")];
+  for (let k = 0; k < count; k++) rows.push([(k / TEL_HZ).toFixed(3), ...FIELDS.map((n) => at(n, count, k))].join(","));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([rows.join("\n") + "\n"], { type: "text/csv" }));
+  a.download = `telemetry-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
+  a.click(); URL.revokeObjectURL(a.href);
+};
+
+if (!("serial" in navigator)) {
+  const n = $("notice");
+  n.textContent = "This browser has no Web Serial API. Use desktop Chrome or Firefox 151+. " +
+    "If the page was opened from a file, serving it from localhost may also help (see tools/ui/README.md).";
+  n.style.display = "block";
+  $("connect").disabled = true;
+}
+</script>
+</body>
+</html>

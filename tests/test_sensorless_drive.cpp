@@ -226,3 +226,32 @@ TEST_CASE(sensorless_angle_lead_removes_d_axis_emf_leak) {
     CHECK(e0 > 0.2f);           // uncompensated: clear leak at 3000 rpm
     CHECK(best < 0.1f * e0);    // a negative lead removes almost all of it
 }
+
+TEST_CASE(sensorless_tuning_while_running) {
+    Rig r;
+    r.drive.set_speed_rpm(1000.0f);
+    r.drive.start();
+    r.run(5.0f);
+    CHECK(r.drive.state() == State::Run);
+    CHECK_NEAR(r.drive.current_reference().d, 0.0, 1e-6);
+
+    // Faster slew.
+    r.drive.set_accel_rpm_s(4000.0f);
+    CHECK(r.drive.accel_rpm_s() == 4000.0f);
+    r.drive.set_speed_rpm(2000.0f);
+    r.run(0.1f);
+    CHECK_NEAR(r.drive.reference_rpm(), 1400.0, 1.0);
+
+    // Iq limit bounds the speed-loop output.
+    r.drive.set_iq_max(0.05f);
+    r.run(0.01f);
+    CHECK(r.drive.current_reference().q <= 0.05f + 1e-6f);
+
+    // Gains round-trip.
+    r.drive.set_speed_gains({0.001f, 0.01f});
+    CHECK(r.drive.speed_gains().kp == 0.001f);
+    CHECK(r.drive.speed_gains().ki == 0.01f);
+    r.drive.set_current_gains({0.3f, 800.0f});
+    CHECK(r.drive.current_gains().kp == 0.3f);
+    CHECK(r.drive.current_gains().ki == 800.0f);
+}

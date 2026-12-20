@@ -20,6 +20,12 @@ public:
         q_.reset();
     }
 
+    void set_gains(PiGains g) {
+        d_.set_gains(g);
+        q_.set_gains(g);
+    }
+    PiGains gains() const { return d_.gains(); }
+
     // Start both integrators at v (bumpless hand-over).
     void preset(const Dq& v) {
         d_.reset(v.d);

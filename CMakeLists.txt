@@ -45,7 +45,7 @@ add_library(board_esc1 STATIC
     ${BOARD_DIR}/pwm.cpp
     ${BOARD_DIR}/current_sense.cpp
     ${BOARD_DIR}/uart.cpp)
-target_include_directories(board_esc1 PUBLIC ${BOARD_DIR})
+target_include_directories(board_esc1 PUBLIC ${BOARD_DIR} PRIVATE ${CMAKE_SOURCE_DIR}/comm)
 target_link_libraries(board_esc1 PUBLIC mcu_options)
 
 # ---- Hardware-independent code -------------------------------------------------

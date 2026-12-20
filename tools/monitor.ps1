@@ -2,7 +2,7 @@
 #
 #   powershell -ExecutionPolicy Bypass -File tools\monitor.ps1              # auto-detect port, run until Ctrl+C
 #   powershell -ExecutionPolicy Bypass -File tools\monitor.ps1 -Port COM5 -Seconds 10
-param([string]$Port = '', [int]$Baud = 115200, [int]$Seconds = 0)
+param([string]$Port = '', [int]$Baud = 921600, [int]$Seconds = 0)
 $ErrorActionPreference = 'Stop'
 
 if (-not $Port) {

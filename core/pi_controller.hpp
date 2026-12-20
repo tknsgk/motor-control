@@ -17,6 +17,9 @@ public:
 
     void reset(float integral = 0.0f) { integral_ = clamp(integral, min_, max_); }
 
+    void set_gains(PiGains g) { g_ = g; }
+    PiGains gains() const { return g_; }
+
     void set_limits(float out_min, float out_max) {
         min_ = out_min;
         max_ = out_max;
