@@ -37,7 +37,7 @@ Not yet run on Linux.
 
 | Panel | Contents |
 |---|---|
-| Drive | Start / Stop; speed set with the board's knob (potentiometer) or with the page's slider |
+| Drive | Start / Stop; speed set with the board's potentiometer or with the page's slider |
 | Status | Speed, reference, Iq/Id, Vq/Vd, peak phase current, bus voltage, temperature |
 | Parameters | Current and speed PI gains, Iq limit, slew rate, angle lead; changes are lost on reset |
 | Live | Speed, current and voltage plots at 1 kHz (2/5/10 s window), pause, CSV export |
