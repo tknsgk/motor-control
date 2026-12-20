@@ -55,9 +55,9 @@
   .chart { position: relative; }
   .chart canvas { width: 100%; height: 190px; display: block; }
   .legend { display: flex; gap: 14px; font-size: 12px; margin-bottom: 4px; flex-wrap: wrap; }
-  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle;
+  .legend > span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle;
                          background: var(--c); }
-  .legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
+  .legend > span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
   .legend .val { font-variant-numeric: tabular-nums; color: var(--muted); }
   table.steps { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
   table.steps th, table.steps td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -95,12 +95,14 @@
         <button id="start" class="primary" disabled>Start</button>
         <button id="stop" class="danger" disabled>Stop</button>
       </div>
-      <div class="row" style="margin-bottom:8px">
-        <span class="muted" style="flex:0 0 auto">Set speed with</span>
+      <div class="row" style="margin-bottom:4px">
+        <span class="muted" style="flex:0 0 auto">Speed command</span>
+        <span class="spacer"></span>
         <div class="seg" style="flex:0 0 auto">
-          <button id="srcKnob" disabled title="the blue potentiometer (variable resistor) on the ESC board">Board potentiometer</button><button id="srcPc" disabled title="the slider and number below">Slider</button>
+          <button id="srcKnob" disabled>Board</button><button id="srcPc" disabled>PC</button>
         </div>
       </div>
+      <p id="srcHint" class="hint" style="margin:0 0 6px">Board: blue potentiometer on the ESC · PC: slider below</p>
       <div class="row" style="margin:4px 0 6px">
         <input id="rpmSlider" type="range" min="500" max="3000" step="10" value="1000" style="flex:3" disabled>
         <input id="rpm" type="number" min="500" max="3000" step="10" value="1000" disabled>
@@ -637,6 +639,9 @@ function setSource(pc) {
   $("srcPc").classList.toggle("on", pc === true);
   $("srcKnob").classList.toggle("on", pc === false);
   $("rpm").disabled = $("rpmSlider").disabled = pc !== true;
+  $("srcHint").textContent = pc === true ? "PC: the slider below sets the speed"
+    : pc === false ? "Board: the blue potentiometer on the ESC sets the speed"
+    : "Board: blue potentiometer on the ESC · PC: slider below";
 }
 const sendRpm = () => send(`rpm ${$("rpm").value}`);
 $("srcPc").onclick = sendRpm;
