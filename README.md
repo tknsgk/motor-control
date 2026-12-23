@@ -293,7 +293,10 @@ stopped
 
 `sensorless_speed` also takes text commands on the UART and can stream
 telemetry, for the browser UI in [`tools/ui/`](tools/ui/README.md)
-(Chrome, or Firefox 151+; no install, no build).
+(Chrome, or Firefox 151+; no install, no build). It is also hosted at
+**<https://tknsgk.github.io/motor-control/>**: open it, plug in the board and
+press Connect. The page talks to the board only through the browser's serial
+port; nothing is sent anywhere else.
 
 | Command | Effect |
 |---|---|

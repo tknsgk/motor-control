@@ -11,8 +11,10 @@ COM port with the Web Serial API. No install, no build, no dependencies.
 
 ## Start
 
-Open `tools/ui/index.html` in the browser, press **Connect** and pick the
-ST-LINK port (`STLink Virtual COM Port`, `/dev/ttyACM0`).
+Open <https://tknsgk.github.io/motor-control/> (this folder, published by
+`.github/workflows/pages.yml`), or `tools/ui/index.html` from a clone. Press
+**Connect** and pick the ST-LINK port (`STLink Virtual COM Port`, `/dev/ttyACM0`).
+The board must run `sensorless_speed`.
 
 If the browser does not offer the port from a `file://` page, serve the
 folder on localhost (Web Serial needs `localhost`, `file://` or https):
