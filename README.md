@@ -1,7 +1,7 @@
 # motor-control
 
-Sensorless FOC for the ST B-G431B-ESC1, written from scratch in C++20 on
-bare-metal CMSIS (no HAL, no MCSDK code).
+Sensorless FOC for the ST B-G431B-ESC1: an independent C++20 implementation
+on bare-metal CMSIS (no HAL, no MCSDK code).
 
 - Back-EMF observer + PLL, I/f start with a checked hand-over, speed PI from measured inertia
 - Every stage verified on the bench, with measured waveforms and step responses
@@ -349,10 +349,15 @@ Control SDK (MCSDK 6.4.2); each part was re-implemented with its own design
 and compared against that baseline on the bench.
 
 The MCSDK sources are © STMicroelectronics (license SLA0044) and are not
-included. The code here is written from scratch; where a part was studied
+included. The code here is an independent implementation; where a part was studied
 from MCSDK, the source file says so ("Reference: MCSDK ...").
 `reference/mcsdk-baseline` documents the MCSDK configuration used for
 comparison; the MCSDK-built image itself is not distributed.
+
+## How it was made
+
+Developed with an AI coding assistant (Claude Code). Design choices, bench
+tests and measurements are done by the author on real hardware.
 
 ## License
 
