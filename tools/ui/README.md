@@ -3,6 +3,8 @@
 A single HTML page that talks to `sensorless_speed` over the ST-LINK virtual
 COM port with the Web Serial API. No install, no build, no dependencies.
 
+![Browser UI](../../docs/images/ui.png)
+
 ## Requirements
 
 - Desktop Chrome, or Firefox 151 or newer (Safari has no Web Serial).

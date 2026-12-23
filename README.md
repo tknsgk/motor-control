@@ -1,11 +1,14 @@
 # motor-control
 
-Learning project: writing my own brushless motor (PMSM/BLDC) control firmware
-in C++, step by step, on real hardware.
+Sensorless FOC for the ST B-G431B-ESC1, written from scratch in C++20 on
+bare-metal CMSIS (no HAL, no MCSDK code).
 
-The starting point is a known-good configuration generated with ST's Motor
-Control SDK (MCSDK 6.4.2). Each part is studied and re-implemented with its
-own design, then compared against that baseline on the bench.
+- Back-EMF observer + PLL, I/f start with a checked hand-over, speed PI from measured inertia
+- Every stage verified on the bench, with measured waveforms and step responses
+- Host unit tests against a simulated motor
+- Browser UI: live plots, tuning, step-response metrics — <https://tknsgk.github.io/motor-control/>
+
+![Browser UI with the motor running: speed, current and voltage plots, parameters and step-response metrics](docs/images/ui.png)
 
 ## Hardware
 
@@ -341,6 +344,10 @@ board's shunt/OPAMP/ADC chain samples them: [docs/measurements.md](docs/measurem
 
 ## About MCSDK
 
+Development started from a known-good configuration generated with ST's Motor
+Control SDK (MCSDK 6.4.2); each part was re-implemented with its own design
+and compared against that baseline on the bench.
+
 The MCSDK sources are © STMicroelectronics (license SLA0044) and are not
 included. The code here is written from scratch; where a part was studied
 from MCSDK, the source file says so ("Reference: MCSDK ...").
@@ -352,4 +359,5 @@ comparison; the MCSDK-built image itself is not distributed.
 Own code: MIT, see [LICENSE](LICENSE). `third_party/cmsis`: Apache-2.0 (see
 the license files in that folder).
 
-This drives real power electronics and motors; use at your own risk.
+This drives real power electronics and motors. It is not a certified or
+production-tested product; use at your own risk.
